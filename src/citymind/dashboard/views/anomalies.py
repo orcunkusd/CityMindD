@@ -65,6 +65,8 @@ def render(client):
     st.caption("Counts cover returned flags. Select a reading for investigation.")
     if severity != "All" and not any(r.get("analysis", {}).get("severity") == severity for r in records):
         st.info("No flagged readings match this severity. Choose All to see other results.")
+    primary = client.incidents(limit=100)["incidents"]
+    by_observation = {(r["measurement_value"], pd.Timestamp(r["measured_at"])): r["id"] for r in primary}
     for item in records:
 
         analysis = item.get("analysis", {})
@@ -98,6 +100,11 @@ def render(client):
 
             st.caption(f"{measurement['source']} · {measurement.get('station', measurement.get('station_id'))}")
             st.json(analysis)
+            incident_id = by_observation.get((measurement["value"], pd.Timestamp(measurement["measured_at"])))
+            if incident_id and st.button(f"Inspect matching incident #{incident_id}", key=f"match_{incident_id}"):
+                st.session_state["incident_" + client.city] = incident_id
+                st.session_state.workspace_page = "Incidents"
+                st.rerun()
             if st.button("Open investigation", key="investigate_" + measurement["measured_at"]):
                 st.session_state["selected_" + client.city] = (measurement["value"], measurement["measured_at"])
                 st.session_state.workspace_page = "Investigations"

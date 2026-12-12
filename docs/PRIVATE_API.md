@@ -32,3 +32,7 @@ The split launcher can inherit shell settings. Use a clean trusted terminal. Kee
 - For 429 wait at least the indicated interval and check saved work. For a timeout do not assume failure. Compare workflow and request IDs.
 - For 503 check readiness, storage permissions, conflicting rows and index integrity. Stop writers and rehearse recovery on copies. Never repair by deleting the only store.
 - For a port conflict stop only a known process you own or retain the existing service. If a viewer loses connectivity, restore the backend then use Retry connection.
+
+## Successor read-only additions
+
+The same authenticated Viewer and Operator boundary applies. GET /api/v1/workspace/history?kind=cities returns reviewed archive stations or an empty list when no pin is configured. The advisories variant includes configured submission profiles and optional saved execution counters. Selection does not authorize submission. GET /api/v1/workspace/requests?detail=advisory reports bounded process stages, rule outcomes, measured memory, on-demand synthetic evaluation and historical snapshot metadata. No extra credential or live mutation route is exposed.

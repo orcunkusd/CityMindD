@@ -10,8 +10,6 @@ from citymind.dashboard.views import (
 def render(client=None):
     demo = client is None
     with st.sidebar:
-
-
         if "workspace_page" not in st.session_state:
             st.session_state.workspace_page = "Overview"
 
@@ -52,7 +50,7 @@ def render(client=None):
             city = st.selectbox("Scenario city", list(CENTRES))
             client = Scenario(city, st.session_state.get("selected_" + city))
         else:
-            st.caption("PRIVATE WORKSPACE · İzmir")
+            st.caption("İzmir · PM2.5")
             st.caption("Local archive · Live polling off")
             st.button("↻ Reload workspace", width="stretch")
     if demo:

@@ -32,6 +32,9 @@ def check():
     assert not app.session_state.citymind_demo_result["network_authorized"]
     next(box for box in app.selectbox if box.label == "Scenario city").select("Barcelona").run()
     app.button(key="nav_Anomalies").click().run()
+    next(b for b in app.button if b.label.startswith("Inspect matching incident")).click().run()
+    assert app.session_state.workspace_page == "Incidents" and not app.exception
+    app.button(key="nav_Anomalies").click().run()
     next(b for b in app.button if b.label == "Open investigation").click().run()
     assert not app.exception and not app.error and app.session_state.workspace_page == "Investigations"
     assert any("Barcelona" in w.value for w in app.warning)

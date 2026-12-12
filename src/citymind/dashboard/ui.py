@@ -18,15 +18,14 @@ def apply_theme():
     [data-testid="stMetricDelta"] {font-variant-numeric: tabular-nums;}
     [data-testid="stSidebar"] button {min-height: 2.45rem;}
     [data-testid="stForm"] {border-color: #36506A;}
-        :focus-visible {outline: 3px solid #5EEAD4; outline-offset: 3px;}
+    :focus-visible {outline: 3px solid #5EEAD4; outline-offset: 3px;}
     [data-testid="stCaptionContainer"] p, label p {font-size: .9rem; color: #BACBDE; line-height: 1.5;}
     [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .45rem;}
     [data-testid="stSidebar"] .stButton button {justify-content: flex-start; padding-inline: 1rem;}
     h1 {font-size: clamp(1.65rem, 3vw, 2.3rem); line-height: 1.18;}
     h2 {font-size: clamp(1.4rem, 2.2vw, 1.75rem);}
     h3 {font-size: 1.18rem;}
-    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
-    [data-testid="stMetric"] {height:100%;}
+
     @media (max-width: 1000px) {
         [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
         [data-testid="stColumn"] {flex: 1 1 12rem;}
@@ -57,10 +56,12 @@ def apply_theme():
         border: 1px solid #26374B;
         border-radius: 14px;
         padding: clamp(9px, 1.2vw, 18px);
+        height: 100%;
         min-height: 96px;
     }
 
     [data-testid="stMetricValue"] {
+        font-variant-numeric: tabular-nums;
         font-weight: 650;
         font-size: clamp(1.15rem, 2vw, 1.8rem);
     }

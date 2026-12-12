@@ -30,7 +30,17 @@ def archive_history(kind: Literal["measurements", "advisories", "cities"] = "mea
             except (TypeError, LookupError, AttributeError):
                 raise ValueError("Invalid city archive") from None
         if kind == "advisories":
-            return {"runs": advisories.summaries()}
+            profiles = []
+            if os.getenv("CITYMIND_API_INVESTIGATIONS_ENABLED") == "true":
+                profiles.append("offline")
+                configured = os.getenv("CITYMIND_API_ADVISORY_PROFILE")
+                if configured == "mcp":
+                    profiles.append("mcp")
+                if (configured == "groq" and os.getenv("CITYMIND_ALLOW_LIVE_ADVISORY") == "true"
+                        and os.getenv("LLM_ENABLED") == "true" and os.getenv("LLM_MODEL")
+                        and os.getenv("GROQ_API_KEY")):
+                    profiles.append("groq")
+            return {"runs": advisories.summaries(), "profiles": profiles}
         diagnostics = {}
         from citymind.ingestion.snapshot import status
         diagnostics["snapshot"] = status()

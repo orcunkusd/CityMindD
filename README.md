@@ -1,6 +1,13 @@
-# CityMind v1.0.0-rc.1
+# CityMind · private successor to v1.0.0-rc.1
 
 Private environmental investigations for İzmir with isolated multi-city simulation. The candidate runs in the prepared GitHub Codespace. Production qualification, independent security review and Owner acceptance remain open.
+
+This branch adds expiring viewer sessions, shared filters, a bounded opt-in OpenAQ worker, pinned city archives, advisory checks and trace drill-through. Default launchers remain offline with respect to providers. **Production remains on hold.** No confirmed RC backup on GitHub.
+
+- [Engineering ledger and dashboard rubric](docs/SUCCESSOR.md)
+- [Owner acceptance matrix and troubleshooting](docs/SUCCESSOR_UAT.md)
+- [AI security and evaluation](docs/AI_SECURITY.md)
+- [Dependency findings, deployment and incident response](docs/PRODUCTION_SUCCESSOR.md)
 
 ## Start the private application
 

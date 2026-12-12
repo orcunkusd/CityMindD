@@ -60,4 +60,12 @@ async def run(profile, measurement):
             analysis = InvestigationOutput.model_validate(state["llm_investigation"])
             if references:
                 output["advisory_only"] = {"recommendation": analysis.recommendation}
+        counters = budget.snapshot()
+        output["execution"] = {
+            "duration_ms": output["elapsed_ms"],
+            "tool_status": output["tool_status"] or "not_run",
+            "model_status": output["llm_status"] or "not_run",
+            "semantic_references": len(references),
+            **{name: counters[name] for name in ("agent_steps", "tool_calls", "llm_calls", "retries")},
+        }
         return output

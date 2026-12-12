@@ -244,3 +244,19 @@ def test_dark_palette_contrast():
         for bg in ("080F1C", "111E2E", "0D1726"):
             assert "#" + bg in css
             assert (luminance(fg)+.05)/(luminance(bg)+.05) >= 4.5
+
+
+def test_advisory_filters_nonpositive_cosine(monkeypatch):
+    from citymind.agents import rails
+    from citymind.rag import context
+    import json
+    monkeypatch.setattr(context, "validate_retrieval_result", lambda row: None)
+    monkeypatch.setattr(context, "verify_knowledge_integrity", lambda *args, **kwargs: True)
+    token = rails.active.set(True)
+    try:
+        docs = [dict(vector_id=str(i), document="sample", distance=d,
+                     metadata=dict(source_type="knowledge", source_id=str(i), source_reference="citymind:verified"))
+                for i, d in enumerate([.2, 1., 1.4])]
+        assert [r["document_id"] for r in json.loads(context.build_rag_context(docs))["documents"]] == ["0"]
+    finally:
+        rails.active.reset(token)

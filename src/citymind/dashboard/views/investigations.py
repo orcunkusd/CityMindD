@@ -29,6 +29,11 @@ def review_queue(client):
         st.caption(f"PM2.5 · {run['sample']['value']} µg/m³ · {run['sample']['measured_at']} · "
                    f"{humanize(run['freshness'])} · {humanize(run['origin'])}")
         st.caption("Operator review required. Historical evidence cannot establish a current cause.")
+        if execution := run.get("execution"):
+            st.caption(f"Graph and setup · {execution['duration_ms']} ms · Tool {humanize(execution['tool_status'])}"
+                       f" · Model {humanize(execution['model_status'])} · {execution['retries']} retries")
+            with st.expander("Execution counters"):
+                st.dataframe([execution], hide_index=True)
         if run["references"]:
             st.dataframe(run["references"], hide_index=True)
         else:
@@ -74,14 +79,16 @@ def render(client):
     if not client.synthetic:
         review_queue(client)
         samples = client.measurements()["measurements"]
-        if samples:
+        if client.config.api_url != "http://127.0.0.1:8000" or not client.profiles:
+            st.info("Viewer only. Investigation submission is disabled in this workspace.")
+        elif samples:
             choices = [(s["value"], s["measured_at"]) for s in samples]
             target = st.session_state.get("selected_" + client.city)
             choice = st.selectbox("PM2.5 input · µg/m³ and observation time", choices,
                                   index=choices.index(target) if target in choices else 0)
             body = dict(zip(("value", "measured_at"), choice))
-            profile = st.selectbox("Execution profile", ["offline", "mcp", "groq"])
-            if profile != "offline":
+            profile = st.selectbox("Execution profile", client.profiles)
+            if profile == "groq":
                 st.warning("Advisory only. Requires separate server authorization. Groq may send data externally.")
             command(client, profile, "Run " + profile + " investigation", body)
         else:

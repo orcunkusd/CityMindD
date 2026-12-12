@@ -226,7 +226,9 @@ class CityMindAPIClient:
         return self._get("/api/v1/workspace/history", {"kind": "cities"})["stations"]
 
     def advisory_history(self):
-        return self._get("/api/v1/workspace/history", {"kind": "advisories"})["runs"]
+        history = self._get("/api/v1/workspace/history", {"kind": "advisories"})
+        self.profiles = [p for p in ("offline", "mcp", "groq") if p in history.get("profiles", [])]
+        return history["runs"]
 
     def reviews(self, identifier, *, advisory=False):
         if type(identifier) is not int or identifier <= 0:

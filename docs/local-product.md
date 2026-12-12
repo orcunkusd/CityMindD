@@ -101,3 +101,7 @@ PYTHONPATH=src "$P" -B scripts/rebuild_memory.py "$D/restored/citymind_incidents
 ```
 
 Skip the index step if no incident database exists. Use a fresh target and add --semantic only when approved local model files are available. Never reuse a partially built directory. Compare counts and representative records before any separate cutover. Retain the original directories for rollback. Revert configuration to the original paths with writers stopped if validation fails. Custom database locations, raw data, audit logs, model assets and credentials need separate protected retention. The database script does not copy them. No automatic replacement is performed.
+
+## Successor sessions and recovery
+
+Press Enter to sign in. The shared local Viewer session expires after fifteen minutes without a full interaction or one hour overall. Sign out before leaving the workspace. The operator key remains separate and single-command. A review records an action under a shared role. It does not establish a personal identity. Under a trusted identity proxy sign out at that provider. See [the successor UAT](SUCCESSOR_UAT.md) for dashboard checks and [incident recovery](PRODUCTION_SUCCESSOR.md) for snapshot tables, credential containment and rollback. Existing default launchers do not poll a provider or enable Groq.

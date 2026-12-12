@@ -1,5 +1,13 @@
 # CityMind release notes
 
+## Unreleased · private successor
+
+- Added expiring local viewer sessions, responsive measurements, comparison gaps and linked investigations.
+- Added an opt-in bounded hourly OpenAQ profile with atomic provenance and a separately pinned archive reader.
+- Added local advisory checks and citation validation, strict MCP result contracts, synthetic policy tests and optional unverified NeMo and PyRIT paths.
+- Added process-local timings, saved execution summaries, a declared component SBOM and release triage.
+- Live engineering, browser UAT, dependency remediation and all production acceptance obligations remain open.
+
 ## 1.0.0-rc.1 · Private functional candidate · 2026-12-12
 
 - Added clean restoration and run-bound private evidence with a distinct production ledger. The compatibility check now delegates to the isolated runner.

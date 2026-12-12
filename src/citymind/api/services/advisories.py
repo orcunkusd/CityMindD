@@ -24,6 +24,18 @@ class Reference(BaseModel):
     distance: float
 
 
+class Execution(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    duration_ms: int = Field(ge=0)
+    tool_status: Literal["validated", "skipped", "completed", "unavailable", "not_run"]
+    model_status: Literal["completed", "unavailable", "not_run"]
+    semantic_references: int = Field(ge=0, le=5)
+    agent_steps: int = Field(ge=0)
+    tool_calls: int = Field(ge=0)
+    llm_calls: int = Field(ge=0)
+    retries: int = Field(ge=0)
+
+
 class Advisory(BaseModel):
     model_config = ConfigDict(extra="forbid")
     trace: UUID
@@ -39,6 +51,7 @@ class Advisory(BaseModel):
     references: list[Reference] = Field(max_length=8)
     review_required: Literal[True] = True
     external_action: Literal[False] = False
+    execution: Execution | None = None
 
 
 def related(sample, freshness, severity):
@@ -94,8 +107,9 @@ def record(profile, sample, result, request, origin):
     with stage("policy and recommendation"):
         summary = Advisory(trace=result["correlation_id"], request=request, recorded=datetime.now(timezone.utc),
                            profile=profile, sample=sample, origin=origin, freshness=fresh, severity=severity,
-                           outcome=outcome, recommendation=advice, references=refs)
-    payload = summary.model_dump_json().encode()
+                           outcome=outcome, recommendation=advice, references=refs,
+                           execution=result.get("execution"))
+    payload = summary.model_dump_json(exclude_none=True).encode()
     decode(payload)
     with connection(True) as db:
         ensure_active()
@@ -104,7 +118,7 @@ def record(profile, sample, result, request, origin):
         key = db.execute("INSERT INTO advisories(trace,payload) VALUES(?,?)",
                          (str(summary.trace), payload)).lastrowid
         ensure_active()
-    return dict(id=key, **summary.model_dump(mode="json"))
+    return dict(id=key, **summary.model_dump(mode="json", exclude_none=True))
 
 
 def summaries(identifier=None):
@@ -120,7 +134,7 @@ def summaries(identifier=None):
             summary = Advisory.model_validate(decode(payload))
             if trace != str(summary.trace):
                 raise ValueError("Broken trace")
-            records.append(dict(id=key, **summary.model_dump(mode="json")))
+            records.append(dict(id=key, **summary.model_dump(mode="json", exclude_none=True)))
         return records
 
 

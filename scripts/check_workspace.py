@@ -105,6 +105,9 @@ def check():
                 assert receipt["outcome"] == "review_anomaly" and not receipt["external_action"]
                 assert receipt["references"][0]["source_reference"] == f"/api/v1/incidents/{identifier}"
                 assert receipt["origin"] == "operator"
+                assert receipt["execution"]["tool_status"] == "validated"
+                assert receipt["execution"]["model_status"] == "not_run"
+                assert receipt["execution"]["llm_calls"] == 0
                 route = f"reviews/{receipt['id']}/reviewed?subject=advisory"
                 assert api_client.post(route, headers={"X-API-Key": viewer}).status_code == 403
                 assert not api_client.get(f"reviews/{receipt['id']}?subject=advisory").json()["events"]
@@ -164,12 +167,15 @@ def check():
                 next(button for button in app.button if button.label == "Retry connection").click().run()
                 app.button(key="nav_Investigations").click().run()
                 assert not app.error and not app.exception
-                next(f for f in app.selectbox if f.label == "Execution profile").select("mcp").run()
+                profile = next(f for f in app.selectbox if f.label == "Execution profile")
+                assert profile.options == ["offline", "mcp"]
+                profile.select("mcp").run()
                 app.text_input(key="key_mcpNone").set_value(operator)
                 app.checkbox(key="confirm_mcpNone").check()
                 next(f for f in app.button if f.label == "Run mcp investigation").click().run()
                 assert not app.error and not app.exception and app.json
                 runs = restored.get(workspace + "history?kind=advisories").json()["runs"]
+                assert runs[1]["execution"] == receipt["execution"]
                 assert len(runs) == 2 and runs[0]["outcome"] == "historical_only"
                 assert runs[0]["origin"].startswith("matches_local_openaq")
                 assert restored.get(workspace + "reviews/1?subject=advisory").json()["events"][0]["stage"] == "reviewed"

@@ -44,3 +44,7 @@ Private run /tmp/citymind-check.XSWjrvVn at 6cea5ac passed 5,048 ordinary cases 
 ## P11
 
 The MCP fixture correction passed focused verification in /tmp/successor.jwc9A01n. The source review flags three historical digest-bound dynamic loads in the qualification harness. No changes or suppression to those checks. The new SBOM covers declared locked wheels and 16 Debian update targets. It cannot certify installed packages. CI adds generation and artifact collection. Browser script requires a separate approved Chromium and Playwright environment with isolated loopback. Production gates remain unchanged in PRIVATE_ENGINEERING.md.
+
+## Cross-package verification
+
+Focused /tmp/successor.qZeBdxfQ passed 28 selected tests plus both AppTest workflows. Added incident matching by timestamp and value, gated profile visibility, persisted redacted execution counters and excluded nonpositive cosine matches on advisory profiles. This is a conservative relevance floor, not a calibrated model threshold. Legacy receipts omit the new optional execution field to preserve their original review fingerprints. Production approval, browser and live evidence remain outstanding.

@@ -38,6 +38,10 @@ def build_rag_context(
             break
         validate_retrieval_result(result)
 
+        from citymind.agents.rails import active
+        if active.get() and result["distance"] >= 1.0:
+            # Exclude orthogonal or negatively aligned vectors from live advisory context.
+            continue
         metadata = result["metadata"]
 
         if metadata["source_type"] == "knowledge":

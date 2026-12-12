@@ -17,13 +17,14 @@ def render(client):
         "classifications and system decisions."
     )
 
+    match_id = st.session_state.pop("incident_" + client.city, None)
     filters = st.columns(2)
 
     with filters[0]:
         limit = st.selectbox(
             "Recent records",
             [10, 20, 50, 100],
-            index=1,
+            index=3 if match_id else 1,
         )
 
     with filters[1]:
@@ -133,6 +134,7 @@ def render(client):
     selected = st.selectbox(
         "Select an incident",
         options=list(lookup),
+        index=list(lookup).index(match_id) if match_id in lookup else 0,
         format_func=lambda incident_id: (
             f"INC-{incident_id} | "
             f"{lookup[incident_id].get('severity', 'unknown').upper()}"
