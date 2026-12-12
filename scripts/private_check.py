@@ -61,7 +61,7 @@ def execute(rev, nonce):
     run("ordinary", *pytest, "tests", "--rootdir=tests", "--ignore=tests/evidence", "--ignore=tests/hardening",
         "-p", "anyio.pytest_plugin", "-p", "ci_offline_regression", "-o", "junit_family=xunit1",
         "--basetemp=/tmp/release", "--citymind-ci-inventory=/results/inventory", "--junitxml=/results/ordinary.xml")
-    run("hard", *pytest, "tests/hardening", "--junitxml=/results/hard.xml")
+    run("hard", *pytest, "-p", "private_phases", "tests/hardening", "--junitxml=/results/hard.xml")
     with (out / "benchmark.json").open("xb") as stream:
         run("benchmark", "-m", "citymind.evaluation.package03", output=stream)
     run("validation", "-m", "citymind.evaluation.package03", "--validate-output", "/results/benchmark.json", "--exit-code", "0")

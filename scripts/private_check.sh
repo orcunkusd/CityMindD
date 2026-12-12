@@ -26,10 +26,20 @@ venv=/workspaces/CityMind/.venv-multiprovider
 base=/home/codespace/.local/share/uv/python/cpython-3.12.3-linux-x86_64-gnu
 nonce=$(openssl rand -hex 32)
 start=$(date +%s)
-env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 timeout -k 5 300 bwrap --die-with-parent --unshare-user --unshare-net --unshare-pid --unshare-ipc  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64  --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group  --ro-bind /etc/ssl/certs /etc/ssl/certs --ro-bind "$venv" "$venv" --ro-bind "$base" "$base"  --dev /dev --proc /proc --bind "$out/work" /tmp --bind "$out/results" /results  --ro-bind "$out/tree" /project --chdir /project --setenv HOME /tmp --setenv TMPDIR /tmp  --setenv PYTHONPATH /project/src:/project/scripts:/project --setenv PYTHONDONTWRITEBYTECODE 1  --setenv PYTHON_DOTENV_DISABLED 1 --setenv PYTEST_DISABLE_PLUGIN_AUTOLOAD 1  --setenv OPENBLAS_NUM_THREADS 1 --setenv OMP_NUM_THREADS 1 --setenv MKL_NUM_THREADS 1 --setenv NUMEXPR_NUM_THREADS 1  "$venv/bin/python" -B scripts/private_check.py "$rev" "$nonce" > results/log 2>&1 || { tail -30 results/log; exit 1; }
+env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 timeout -k 5 300 bwrap --die-with-parent --unshare-user --unshare-net --unshare-pid --unshare-ipc \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
+    --ro-bind /etc/alternatives/cc /etc/alternatives/cc --ro-bind /etc/ssl/openssl.cnf /etc/ssl/openssl.cnf --ro-bind /etc/ssl/certs /etc/ssl/certs --ro-bind "$venv" "$venv" --ro-bind "$base" "$base" \
+    --dev /dev --proc /proc --bind "$out/work" /tmp --bind "$out/results" /results \
+    --ro-bind "$out/tree" /project --chdir /project --setenv HOME /tmp --setenv TMPDIR /tmp \
+    --setenv PYTHONPATH /project/src:/project/scripts:/project --setenv PYTHONDONTWRITEBYTECODE 1 \
+    --setenv PYTHON_DOTENV_DISABLED 1 --setenv PYTEST_DISABLE_PLUGIN_AUTOLOAD 1 \
+    --setenv OPENBLAS_NUM_THREADS 1 --setenv OMP_NUM_THREADS 1 --setenv MKL_NUM_THREADS 1 --setenv NUMEXPR_NUM_THREADS 1 \
+    "$venv/bin/python" -B scripts/private_check.py "$rev" "$nonce" > results/log 2>&1 || { tail -30 results/log; exit 1; }
 python3 -ISB "$out/tree/scripts/private_check.py" "$rev" "$nonce" "$out/results" "$start"
 test "$(git -C "$root" rev-parse HEAD)" = "$rev"
 cd results
+find . -type f -exec chmod 600 {} +
 find . -type f -print0 | sort -z | xargs -0 sha256sum > ../seal
 mv ../seal SHA256SUMS
 sha256sum --quiet -c SHA256SUMS
