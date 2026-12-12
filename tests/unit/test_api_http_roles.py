@@ -137,6 +137,7 @@ def test_public_routes(path, marker, key, api_http_client):
         assert protected == {
             *((API + route, "get") for route, _, _ in GET_CASES),
             *((route, "post") for route in POST_PATHS),
+            (API + "/modeled-air-quality", "get"),
             (API + "/workspace/history", "get"),
             (API + "/workspace/requests", "get"),
             (API + "/workspace/traces", "get"),

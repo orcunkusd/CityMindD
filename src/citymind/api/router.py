@@ -11,6 +11,7 @@ from citymind.api.routers import (
     investigations,
     observability,
     workspace,
+    modeled_air_quality,
 )
 
 
@@ -25,3 +26,4 @@ api_router.include_router(incidents.router)
 api_router.include_router(investigations.router)
 api_router.include_router(observability.router)
 api_router.include_router(workspace.router)
+api_router.include_router(modeled_air_quality.router)

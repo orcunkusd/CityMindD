@@ -72,6 +72,11 @@ def stage(name):
                                     duration_ms=round((monotonic_ns() - start) / 1e6, 3), **identifiers))
 
 
+def stage_events(request):
+    with _lock:
+        return [event.copy() for event in _recent if event["request"] == request]
+
+
 def pyrit_summary():
     """Only decode aggregate outcomes from an owner-controlled offline run of this policy."""
     import hashlib

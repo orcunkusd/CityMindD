@@ -10,6 +10,9 @@ from citymind.dashboard.controls import command, observations, open_page
 def render(client):
     st.title("Air Quality")
     st.caption(f"{client.city} · UTC · Concentration in µg/m³")
+    if not client.synthetic:
+        from citymind.dashboard.views.modeled_air_quality import render as render_modeled
+        render_modeled(client)
     command(client, "refresh", "Import approved local OpenAQ cache")
     st.info("AQI unavailable. Hourly coverage, averaging period and applicable regulatory standard "
             "must be verified before an index can be reported.")

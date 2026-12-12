@@ -17,6 +17,7 @@ class CityMindAPIClient:
         "/health",
         "/ready",
         "/api/v1/measurements",
+        "/api/v1/modeled-air-quality",
         "/api/v1/anomalies",
         "/api/v1/incidents",
         "/api/v1/investigations",
@@ -133,6 +134,9 @@ class CityMindAPIClient:
             )
 
         return result
+
+    def modeled_air_quality(self, city):
+        return self._get("/api/v1/modeled-air-quality", {"city": city})["evidence"]
 
     def health(self):
         return self._get("/health")

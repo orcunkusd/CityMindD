@@ -66,6 +66,8 @@ def start(folder, local_ai=None, groq_once=False):
                 child_env = dict(env)
                 if name == "api":
                     child_env["CITYMIND_API_ADVISORY_PROFILE"] = "mcp"
+                    if model_db := os.getenv("CITYMIND_MODELED_DB_PATH"):
+                        child_env["CITYMIND_MODELED_DB_PATH"] = model_db
                     if local_ai:
                         assets = local_ai.resolve(strict=True)
                         if assets.stat().st_uid != os.getuid() or assets.stat().st_mode & 0o077:
