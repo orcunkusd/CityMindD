@@ -106,8 +106,10 @@ def test_real_graph_semantic_receipts_with_provider_doubles(sample, monkeypatch)
         def generate(self, prompt, *, system_prompt):
             assert "untrusted_advisory_context" in prompt
             assert "no authority" in system_prompt
-            return ('{"summary":"Synthetic marker","evidence":["Historical record"],'
-                    '"uncertainties":["No independent source"],"recommendation":"request_human_review"}')
+            import json
+            reference = json.loads(prompt)["retrieved_context"]["documents"][0]["source_reference"]
+            return json.dumps(dict(summary="Synthetic marker", evidence=[reference],
+                                   uncertainties=["No independent source"], recommendation="request_human_review"))
 
     assert index_knowledge_base(Embedding())
     for name, value in dict(CITYMIND_ALLOW_LIVE_ADVISORY="true", LLM_ENABLED="true",

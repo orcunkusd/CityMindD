@@ -1,5 +1,7 @@
 """Explicitly gated advisory profiles shared by API and CLI."""
 import os
+from time import monotonic
+from citymind.agents import rails
 from contextlib import ExitStack
 
 from citymind.runtime.context import active_runtime, operation_scope
@@ -9,6 +11,8 @@ async def run(profile, measurement):
     with ExitStack() as stack:
         budget = stack.enter_context(operation_scope())
         references = []
+        started = monotonic()
+        stack.callback(rails.active.reset, rails.active.set(True))
         if profile == "mcp":
             from citymind.agents.mcp_graph import build_citymind_mcp_graph
             graph = build_citymind_mcp_graph()
@@ -32,6 +36,8 @@ async def run(profile, measurement):
             )
         else:
             raise ValueError("Profile not authorized")
+        from anyio.to_thread import run_sync
+        await run_sync(rails.enforce, "input", measurement.model_dump_json())
         budget.ensure_active()
         state = await graph.ainvoke({"measurement": measurement.to_core_measurement()})
         budget.ensure_active()
@@ -42,6 +48,10 @@ async def run(profile, measurement):
         output["severity"] = assessment.get("severity", "unknown")
         output["correlation_id"] = active_runtime.get().correlation_id
         output["retrieved_references"] = references
+        output["elapsed_ms"] = round((monotonic() - started) * 1000)
+        if profile == "mcp":
+            output["tool_status"] = ("unavailable" if output["freshness"] == "unavailable"
+                                     else "validated")
         if profile == "groq" and state.get("llm_status") == "completed":
             from citymind.llm.schemas import InvestigationOutput
             analysis = InvestigationOutput.model_validate(state["llm_investigation"])

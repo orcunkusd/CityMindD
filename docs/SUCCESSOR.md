@@ -22,3 +22,7 @@ Focused checks passed in /tmp/successor.mlMyUU43. Restored a missing pandas impo
 ## P07
 
 The bounded profile supplements the legacy reader. Offline two-page replay, unit drift, missing sensor, license mismatch, inactive profile, oversized window and conflict tests passed. No provider credentials or entitlement established. Live identity, license and response compatibility BLOCKED. See data_sources.md.
+
+## P08 and security
+
+Focused run /tmp/successor.nWRqNqX9 passed after distinguishing incompatible detector versions from policy denials. The profile now requires a retrieved citation. In test_advisory_history.py the successful model double copies an actual supplied reference instead of returning the uncited phrase Historical record. All prior assertions remain. A new negative test rejects a fabricated citation and prevents inference on an injected document. The 16 local cases passed. No external scanner success inferred. See AI_SECURITY.md for pinned candidate decisions. Groq, ONNX, PyRIT and NeMo runtime verification remain blocked.

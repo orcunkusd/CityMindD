@@ -1,6 +1,8 @@
 """Advisory LLM investigation with semantic retrieval."""
 
+import json
 from pathlib import Path
+from citymind.agents import rails
 
 from citymind.agents.investigation_prompt import (
     build_investigation_prompt,
@@ -34,6 +36,13 @@ def run_llm_investigation(
         db_path=db_path,
     )
 
+    if rails.active.get():
+        documents = json.loads(context)["documents"]
+        if not documents:
+            raise rails.Denied()
+        for item in documents:
+            rails.enforce("retrieval", item["content"])
+            rails.enforce("retrieval", item["source_reference"])
     prompt = build_investigation_prompt(state, context)
 
     ensure_active()
@@ -46,4 +55,11 @@ def run_llm_investigation(
         result,
         is_fresh=state["quality_result"]["is_fresh"],
     )
+    if rails.active.get():
+        allowed = {item["source_reference"] for item in documents}
+        for field in (result.summary, *result.uncertainties, *result.evidence):
+            rails.enforce("output", field)
+            if rails.contains_reference(field):
+                rails.enforce("citation", field, allowed=allowed)
+        rails.enforce("citation", " ".join(result.evidence), allowed=allowed)
     return result

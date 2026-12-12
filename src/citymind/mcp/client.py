@@ -6,7 +6,7 @@ using the standard MCP protocol.
 """
 
 import asyncio
-import json
+from citymind.bounded_json import decode
 import os
 import sys
 from pathlib import Path
@@ -39,6 +39,11 @@ async def call_citymind_mcp_tool(
     """
 
     arguments = validate_tool_arguments(tool_name, arguments)
+
+    from citymind.agents import rails
+    if rails.active.get():
+        from anyio.to_thread import run_sync
+        await run_sync(rails.enforce, "tool", tool_name)
 
     allowed_env = (
         "PATH",
@@ -123,10 +128,10 @@ async def _call_tool_with_session(
                 )
 
             try:
-                data = json.loads(
-                    result.content[0].text
-                )
-            except (json.JSONDecodeError, TypeError) as exc:
+                if len(result.content) != 1 or type(result.content[0].text) is not str:
+                    raise ValueError("Invalid response")
+                data = decode(result.content[0].text.encode())
+            except (ValueError, TypeError) as exc:
                 raise MCPInvalidResponseError(
                     "Invalid MCP JSON response"
                 ) from exc
@@ -136,14 +141,5 @@ async def _call_tool_with_session(
                 "MCP tool must return a dictionary"
             )
 
-        if tool_name == "get_city_information":
-            from citymind.tools.result_validation import (
-                validate_city_information_result,
-            )
-
-            return validate_city_information_result(
-                data,
-                arguments["city_id"],
-            )
-
-        return data
+        from citymind.tools.registry import get_tool_spec
+        return get_tool_spec(tool_name).validate_result(data, arguments)
