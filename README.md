@@ -5,6 +5,7 @@ Private environmental investigations for İzmir with isolated multi-city simulat
 This branch adds expiring viewer sessions, shared filters, a bounded opt-in OpenAQ worker, pinned city archives, advisory checks and trace drill-through. Default launchers remain offline with respect to providers. **Production remains on hold.** No confirmed RC backup on GitHub.
 
 - [Engineering ledger and dashboard rubric](docs/SUCCESSOR.md)
+- [AI Engineering Lab · experiments, evidence and exports](docs/AI_ENGINEERING_LAB.md)
 - [Owner acceptance matrix and troubleshooting](docs/SUCCESSOR_UAT.md)
 - [AI security and evaluation](docs/AI_SECURITY.md)
 - [Dependency findings, deployment and incident response](docs/PRODUCTION_SUCCESSOR.md)

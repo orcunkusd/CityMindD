@@ -2,7 +2,7 @@
 
 ## Release notes
 
-The successor adds a shared seven-page interface, a deterministic city scenario, archive imports, review receipts, operator submissions, optional advisory profiles, and separate API and development metrics. This is a local engineering build. Keep all ports private. Existing locked builds, manifests and qualification rules remain in force.
+The successor adds a shared eight-page interface, a deterministic city scenario, archive imports, review receipts, operator submissions, optional advisory profiles, and separate API and development metrics. This is a local engineering build. Keep all ports private. Existing locked builds, manifests and qualification rules remain in force.
 
 ## Start and stop
 

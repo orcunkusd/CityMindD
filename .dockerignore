@@ -7,6 +7,7 @@ src/*
 !src/citymind/
 src/citymind/**
 !src/citymind/**/*.py
+!src/citymind/dashboard/lab/evidence.v1.json
 
 # Exclude local or generated Python files in nested runtime directories.
 **/.*

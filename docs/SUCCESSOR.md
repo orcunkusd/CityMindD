@@ -4,7 +4,7 @@ Starting point is the clean local RC 9febd8673e30bd1a620a4e120c1d85b248d5e1a0, t
 
 | Scope | Gap and acceptance test |
 |---|---|
-| Dashboard | Clear password after login, invalidate on logout, rotation and timeout, exercise seven destinations in both modes and measure real browser layouts |
+| Dashboard | Clear password after login, invalidate on logout, rotation and timeout, exercise eight destinations in both modes and measure real browser layouts |
 | P07 | Check station membership and time semantics before atomic import, replay, conflict and pagination tests. No network by default |
 | P08 | Exercise graph gates on safe and invalid inputs, evidence and outputs, preserve MCP authorization, report actual model and scanner availability |
 | P09 | Accept comparable observations only and report gaps, test spatial and temporal bounds. No implied municipal activation |

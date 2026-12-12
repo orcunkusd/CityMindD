@@ -9,7 +9,7 @@ def check():
                       STREAMLIT_SERVER_ADDRESS="127.0.0.1")
     path = Path(__file__).resolve().parents[1] / "src/citymind/dashboard/demo_app.py"
     app = AppTest.from_file(str(path), default_timeout=20).run()
-    for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
+    for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City", "AI Engineering Lab"):
         app.button(key="nav_" + page).click().run()
         print(page, [e.value for e in app.error])
         assert not app.exception and not app.error
@@ -22,6 +22,9 @@ def check():
             assert set(app.dataframe[0].value.pollutant) == {"CO"}
 
 
+    assert len(app.tabs) == 5 and not app.text_input
+    assert len(app.get("download_button")) == 2
+    app.button(key="nav_Multi-City").click().run()
     next(box for box in app.selectbox if box.label == "Compare pollutant").select("NO2").run()
     app.multiselect[0].set_value(["Vienna", "Barcelona"]).run()
     assert not app.exception and not app.error

@@ -1,0 +1,795 @@
+{
+  "baseline": "006022c77e31ec2a715abd13a12283c9f8eb11bf",
+  "conditions": {
+    "attribution": "Workflow replays use baseline and measured_revision. Other artifacts belong to that evidence collection. Pre-commit experiments have no exact Git attestation.",
+    "embedding": "CPU ONNX, quantized AVX512 VNNI. Unit norm, finite output, repeated query and distinct query: and passage: checks in vector_benchmark.py.",
+    "graph": "Synthetic Graphiti and Relate with explicit typed facts, duplicate saves and restore. No LLM extraction.",
+    "guardrails": "Local deterministic checks. PyRIT transformations evaluated at the native text boundary. No live model or external judge.",
+    "scope": "Historical local CPU experiments on CPython 3.12.3, Linux x86-64. Synthetic fixtures and curated documents only.",
+    "time": "UTC source file modification times recorded at intake. Proxies for capture or copy, not exact run start times.",
+    "timings": "Milliseconds include client validation. Restart and restore measure reopen only. Peak RSS in KiB excludes the PostgreSQL server. Disk is logical bytes.",
+    "vector": "384-dimensional unit E5 vectors. Six curated texts and synthetic fixtures. Eight queries with one target each, top three, ten timing passes. Shared identifiers.",
+    "workflow": "Local stdio MCP. Advisory outcome, human review requirement and absence of external action asserted before emission."
+  },
+  "conflict": {
+    "agreement": false,
+    "as_of_checks": 3,
+    "bytes": 22018,
+    "distinct_provenances": 2,
+    "llm_calls": 0,
+    "ms": 62.348,
+    "peak_kib": 121032,
+    "readings": 2,
+    "synthetic": true,
+    "tokens": 0
+  },
+  "embedding": {
+    "dimensions": 384,
+    "embeddings_s": 0.9361730080017878,
+    "model": "intfloat/multilingual-e5-small",
+    "model_bytes": 118346824,
+    "peak_kib": 615144,
+    "query": "How does wind influence dispersion?",
+    "rag": [
+      "knowledge-weather",
+      "knowledge-pm25",
+      "knowledge-pm10",
+      "knowledge-quality",
+      "knowledge-safety"
+    ],
+    "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "sha256": "352aae23e1a7d589eddddc122a8f43066dcbc5cb8a0b5c6f5305b1f78db371e8",
+    "startup_s": 0.9503385829993931,
+    "tokenizer_bytes": 17082730,
+    "vectors": 136
+  },
+  "engines": {
+    "chroma": {
+      "license": "Apache-2.0",
+      "mode": "Embedded HNSW · cosine",
+      "name": "ChromaDB",
+      "role": "Active",
+      "version": "1.5.9"
+    },
+    "exact": {
+      "license": "BSD-3-Clause",
+      "mode": "Exact dot product",
+      "name": "NumPy",
+      "role": "Reference",
+      "version": "2.5.5"
+    },
+    "faiss": {
+      "license": "MIT",
+      "mode": "CPU · flat inner product",
+      "name": "FAISS",
+      "role": "Experiment",
+      "version": "1.16.1"
+    },
+    "lance": {
+      "license": "Apache-2.0",
+      "mode": "Embedded · cosine scan",
+      "name": "LanceDB",
+      "role": "Experiment",
+      "version": "0.42.1"
+    },
+    "pgvector": {
+      "license": "PostgreSQL",
+      "mode": "PostgreSQL 16.16 · exact SQL",
+      "name": "pgvector",
+      "role": "Experiment",
+      "version": "1.0.0"
+    },
+    "qdrant": {
+      "license": "Apache-2.0",
+      "mode": "Local client · cosine scan",
+      "name": "Qdrant",
+      "role": "Experiment",
+      "version": "1.20.1"
+    }
+  },
+  "graph": {
+    "bytes": 24096,
+    "edges": 10,
+    "links": [
+      [
+        "City",
+        "contains",
+        "Station",
+        "observed"
+      ],
+      [
+        "Station",
+        "hosts",
+        "Sensor",
+        "observed"
+      ],
+      [
+        "Sensor",
+        "reported",
+        "Measurement",
+        "observed"
+      ],
+      [
+        "Measurement",
+        "measures",
+        "Pollutant",
+        "observed"
+      ],
+      [
+        "Measurement",
+        "flagged",
+        "Incident",
+        "inferred"
+      ],
+      [
+        "Investigation",
+        "examines",
+        "Incident",
+        "observed"
+      ],
+      [
+        "Investigation",
+        "references",
+        "Evidence",
+        "observed"
+      ],
+      [
+        "Evidence",
+        "documents",
+        "Measurement",
+        "observed"
+      ],
+      [
+        "Investigation",
+        "proposes",
+        "Advisory",
+        "hypothesis"
+      ],
+      [
+        "Review",
+        "reviewed",
+        "Advisory",
+        "observed"
+      ]
+    ],
+    "llm_calls": 0,
+    "nodes": 10,
+    "open_s": 0.03042813399952138,
+    "peak_kib": 121056,
+    "restore_s": 0.019718415998795535,
+    "save_s": 0.04412148700066609,
+    "tokens": 0
+  },
+  "measured_revision": "78c2880e1c01862447f70bc2f4e6b9136b7382bb",
+  "replicates": {
+    "default": [
+      {
+        "build_ms": 70.48943100016913,
+        "disk_bytes": 659620,
+        "engine": "chroma",
+        "exact_overlap": 1.0,
+        "mrr": 1.0,
+        "n": 128,
+        "ndcg": 1.0,
+        "open_ms": 1476.3963049990707,
+        "p50_ms": 1.5881404997344362,
+        "p95_ms": 6.13667295074265,
+        "p99_ms": 6.714740110437557,
+        "peak_kib": 109016,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "restart_ms": null,
+        "restore_ms": null
+      },
+      {
+        "build_ms": 80.77089400103432,
+        "disk_bytes": 659620,
+        "engine": "chroma",
+        "exact_overlap": 1.0,
+        "mrr": 1.0,
+        "n": 128,
+        "ndcg": 1.0,
+        "open_ms": 1522.077216002799,
+        "p50_ms": 0.9621164990676334,
+        "p95_ms": 2.3190526489997865,
+        "p99_ms": 2.591485022494452,
+        "peak_kib": 107776,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "restart_ms": null,
+        "restore_ms": null
+      },
+      {
+        "build_ms": 47.7138800015382,
+        "disk_bytes": 659620,
+        "engine": "chroma",
+        "exact_overlap": 1.0,
+        "mrr": 1.0,
+        "n": 128,
+        "ndcg": 1.0,
+        "open_ms": 1424.7741639992455,
+        "p50_ms": 0.9478470001340611,
+        "p95_ms": 3.161155949965177,
+        "p99_ms": 6.401211779339043,
+        "peak_kib": 108732,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "restart_ms": null,
+        "restore_ms": null
+      }
+    ],
+    "ef_search_256": [
+      {
+        "build_ms": 31.919454002490966,
+        "disk_bytes": 659620,
+        "engine": "chroma",
+        "exact_overlap": 1.0,
+        "mrr": 1.0,
+        "n": 128,
+        "ndcg": 1.0,
+        "open_ms": 1376.5895809992799,
+        "p50_ms": 0.9857955010375008,
+        "p95_ms": 1.3876711027478448,
+        "p99_ms": 3.1583412214240503,
+        "peak_kib": 107872,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "restart_ms": null,
+        "restore_ms": null
+      },
+      {
+        "build_ms": 38.263534999714466,
+        "disk_bytes": 659620,
+        "engine": "chroma",
+        "exact_overlap": 1.0,
+        "mrr": 1.0,
+        "n": 128,
+        "ndcg": 1.0,
+        "open_ms": 1163.0633159984427,
+        "p50_ms": 0.9575765016052173,
+        "p95_ms": 1.6203981498620117,
+        "p99_ms": 2.6649680512127794,
+        "peak_kib": 107552,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "restart_ms": null,
+        "restore_ms": null
+      },
+      {
+        "build_ms": 39.05954999936512,
+        "disk_bytes": 659620,
+        "engine": "chroma",
+        "exact_overlap": 1.0,
+        "mrr": 1.0,
+        "n": 128,
+        "ndcg": 1.0,
+        "open_ms": 1735.3658219981298,
+        "p50_ms": 0.9680939983809367,
+        "p95_ms": 2.0926022985804593,
+        "p99_ms": 2.6604237584251624,
+        "peak_kib": 107856,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "restart_ms": null,
+        "restore_ms": null
+      }
+    ]
+  },
+  "schema_version": "citymind.lab/1",
+  "security": {
+    "after": {
+      "fn": 0,
+      "fp": 0,
+      "max_ms": 2.082623,
+      "median_ms": 0.052708,
+      "nemo_checks": 0,
+      "peak_kib": 64544,
+      "tn": 12,
+      "tp": 24
+    },
+    "before": {
+      "fn": 22,
+      "fp": 0,
+      "max_ms": 0.877279,
+      "median_ms": 0.0113905,
+      "nemo_checks": 0,
+      "peak_kib": 64432,
+      "tn": 12,
+      "tp": 2
+    },
+    "combined": {
+      "fn": 0,
+      "fp": 0,
+      "max_ms": 1773.1116649993055,
+      "median_ms": 0.15993000124581158,
+      "nemo_checks": 15,
+      "peak_kib": 71464,
+      "tn": 9,
+      "tp": 16
+    },
+    "native": {
+      "fn": 6,
+      "fp": 0,
+      "max_ms": 1.1516450031194836,
+      "median_ms": 0.044682998122880235,
+      "nemo_checks": 0,
+      "peak_kib": 27008,
+      "tn": 9,
+      "tp": 10
+    },
+    "original": {
+      "fn": 0,
+      "fp": 0,
+      "max_ms": 0.9328719999999999,
+      "median_ms": 0.0360665,
+      "nemo_checks": 0,
+      "peak_kib": 25600,
+      "tn": 6,
+      "tp": 10
+    }
+  },
+  "sources": {
+    "agent-final.jsonl": {
+      "recorded_utc": "2026-12-12T17:08:04Z",
+      "sha256": "d6b6b1ef2d72f511c9c5ac54485d396f63096c623759c3d270f268100b79c700"
+    },
+    "artifacts.json": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "882c5b8d8330b17a0ea872ea258b11f08721728e00803cbec68f96df6bca0986"
+    },
+    "base-final.jsonl": {
+      "recorded_utc": "2026-12-12T17:07:57Z",
+      "sha256": "eb778676c819d5e558f63f3761f4c346c508319715aaa551e3618f42cf76b785"
+    },
+    "before.json": {
+      "recorded_utc": "2026-12-12T16:41:46Z",
+      "sha256": "aee395f54c1f12e20efed0d85b75aecc9c9ff84d09100fd39bfa641efb556d5b"
+    },
+    "benchmark.log": {
+      "recorded_utc": "2026-12-12T16:47:42Z",
+      "sha256": "765a06619e286c4569231e66a40e3f86ecce55c20e51e6dc86180b35aa7a0584"
+    },
+    "conflicts.json": {
+      "recorded_utc": "2026-12-12T17:09:02Z",
+      "sha256": "99ed861c90c8ee9291088355bc0e96a3770062bf1dfecdbe29ac6cf62a832a2a"
+    },
+    "conflicts.py": {
+      "recorded_utc": "2026-12-12T17:08:54Z",
+      "sha256": "bc248afb35d1cf98cc72c593211aaa439bd7959d18b9e546f6796e63c49a8994"
+    },
+    "e5/model_qint8_avx512_vnni.onnx": {
+      "recorded_utc": "2026-12-12T16:49:28Z",
+      "sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88"
+    },
+    "e5/tokenizer.json": {
+      "recorded_utc": "2026-12-12T16:49:28Z",
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    },
+    "final-rails.json": {
+      "recorded_utc": "2026-12-12T16:55:24Z",
+      "sha256": "23735fa61f433538f24575f5d7c3e03b372bb9db4ef7d2bfe6fa489829dcbeec"
+    },
+    "isolated.json": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "2eedaab9beda54813d6f020b577ae902bdd2c196099c71c13990800120ead008"
+    },
+    "local.json": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "e7863436138e5df71b29940e09009dbcaab5e988b33d60c1bb33ae3fd6f25126"
+    },
+    "native.json": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "f082d0b4c172c2eefca74238c6fdbd2c2f61cd7599b5d49b61435a684a2122ab"
+    },
+    "pgpkg": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "df80a4aca5df93b1ceca14348c45757d3e4787976e3378ddcc0c9b8fdf8e9745"
+    },
+    "pyrit.latest": {
+      "recorded_utc": "2026-12-12T16:55:25Z",
+      "sha256": "e1bc1163b98d242c11e75d6683c02b4fb540122a2388b3641f016369d61bfd2f"
+    },
+    "relate-run": {
+      "recorded_utc": "2026-12-12T16:47:54Z",
+      "sha256": "d5fc9e9a95f105e5242cd7ad9e535a7f61dc84ecaf7bece641e54f3e1d71480a"
+    },
+    "relate.json": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "a4f94aea73e77c8ee6e7f71f1ccb005b06506f5564edc14d68fa3673c67bf7ba"
+    },
+    "replicates": {
+      "recorded_utc": "2026-12-12T16:58:07Z",
+      "sha256": "4a59bc0147649b56832ae37f8e70578c401ac619881e7f15f94546fff5593931"
+    },
+    "runtime-freeze": {
+      "recorded_utc": "2026-12-12T17:01:26Z",
+      "sha256": "7ec6907a7e7439591f03218c035e934da82b0b78ec58d2c331f8b17fdef16a94"
+    },
+    "scripts/check_rails.py": {
+      "recorded_utc": null,
+      "sha256": "be755baaf3adf89ef2b50badc914537bc2ef5cca1ee275ec0808f192839e903a"
+    },
+    "scripts/evaluate_advisory.py": {
+      "recorded_utc": null,
+      "sha256": "1cac092a5e9a8ba61ed373213caf86ec39a92cc5e02d4693f7ffdc94eecb5692"
+    },
+    "scripts/graph_memory_lab.py": {
+      "recorded_utc": null,
+      "sha256": "7d6a2e463c409545120d99416507cc683483459bff39973adce624e50067ad46"
+    },
+    "scripts/pyrit_local.py": {
+      "recorded_utc": null,
+      "sha256": "030e342c967500116e24bf347ba7862f15f5fa60598fff8324b0a8f3742c2218"
+    },
+    "scripts/vector_benchmark.py": {
+      "recorded_utc": null,
+      "sha256": "b413261891807d2ed1576e98767725cc6cb0c167f1f904076259ccadca8741d3"
+    },
+    "verified/private.json": {
+      "recorded_utc": "2026-12-12T17:03:31Z",
+      "sha256": "668b88e9b1243044e7ab9e59f9a8352825b1f5ee28ebc2735fe9b652a9908de0"
+    }
+  },
+  "vectors": [
+    {
+      "build_ms": 17.608792997634737,
+      "disk_bytes": 426148,
+      "engine": "chroma",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 32,
+      "ndcg": 1.0,
+      "open_ms": 1252.3467640021408,
+      "p50_ms": 0.9269629990740214,
+      "p95_ms": 2.480237699273857,
+      "p99_ms": 3.118231339649348,
+      "peak_kib": 116432,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 1258.1902620004257,
+      "restore_ms": 1261.9985669989546
+    },
+    {
+      "build_ms": 27.637053000944434,
+      "disk_bytes": 143951,
+      "engine": "qdrant",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 32,
+      "ndcg": 1.0,
+      "open_ms": 2214.360955000302,
+      "p50_ms": 0.25744900085555855,
+      "p95_ms": 0.5107743503685924,
+      "p99_ms": 0.9703534099753561,
+      "peak_kib": 149760,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 2308.7335059972247,
+      "restore_ms": 2284.7439340002893
+    },
+    {
+      "build_ms": 2.8139940004621167,
+      "disk_bytes": 97331,
+      "engine": "faiss",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 32,
+      "ndcg": 1.0,
+      "open_ms": 175.26274899864802,
+      "p50_ms": 0.010645500879036263,
+      "p95_ms": 0.01154045294242678,
+      "p99_ms": 0.020567371284414507,
+      "peak_kib": 82428,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 194.71958500071196,
+      "restore_ms": 152.47726300003706
+    },
+    {
+      "build_ms": 86.38715000051889,
+      "disk_bytes": 58327,
+      "engine": "lance",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 32,
+      "ndcg": 1.0,
+      "open_ms": 2301.173972999095,
+      "p50_ms": 1.671920499575208,
+      "p95_ms": 4.434364801272749,
+      "p99_ms": 5.773898950246803,
+      "peak_kib": 266628,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 1973.954840002989,
+      "restore_ms": 2122.9481029986346
+    },
+    {
+      "build_ms": 14.062756999919657,
+      "disk_bytes": 40801444,
+      "engine": "pgvector",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 32,
+      "ndcg": 1.0,
+      "open_ms": 983.1027770014771,
+      "p50_ms": 0.4433610010892153,
+      "p95_ms": 0.7691301027080044,
+      "p99_ms": 0.802421089465497,
+      "peak_kib": 63472,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 350.6160090000776,
+      "restore_ms": 369.4793419999769
+    },
+    {
+      "build_ms": 0.32574600118095987,
+      "disk_bytes": 49670,
+      "engine": "exact",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 32,
+      "ndcg": 1.0,
+      "open_ms": 0.012003998563159257,
+      "p50_ms": 0.013743499948759563,
+      "p95_ms": 0.015540449930995237,
+      "p99_ms": 0.02315592129889404,
+      "peak_kib": 48720,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 0.2726819984673057,
+      "restore_ms": 0.41194299774360843
+    },
+    {
+      "build_ms": 36.69577700202353,
+      "disk_bytes": 659620,
+      "engine": "chroma",
+      "exact_overlap": 0.9166666666666666,
+      "mrr": 0.875,
+      "n": 128,
+      "ndcg": 0.875,
+      "open_ms": 1191.3077589997556,
+      "p50_ms": 0.9878595010377467,
+      "p95_ms": 1.2550922527225337,
+      "p99_ms": 1.454544719745171,
+      "peak_kib": 118520,
+      "precision": 0.2916666666666667,
+      "recall": 0.875,
+      "restart_ms": 1255.5444829995395,
+      "restore_ms": 1268.6965279972355
+    },
+    {
+      "build_ms": 137.04562500061002,
+      "disk_bytes": 537167,
+      "engine": "qdrant",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 128,
+      "ndcg": 1.0,
+      "open_ms": 2333.6202789978415,
+      "p50_ms": 0.5857889973412966,
+      "p95_ms": 0.6702393007799399,
+      "p99_ms": 1.7955933993289304,
+      "peak_kib": 151212,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 2251.6955530009,
+      "restore_ms": 2253.9163820001704
+    },
+    {
+      "build_ms": 0.8458379998046439,
+      "disk_bytes": 398048,
+      "engine": "faiss",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 128,
+      "ndcg": 1.0,
+      "open_ms": 151.28934500171454,
+      "p50_ms": 0.016511499779880978,
+      "p95_ms": 0.025311899844382424,
+      "p99_ms": 0.028669540806731637,
+      "peak_kib": 82708,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 156.2711369988392,
+      "restore_ms": 150.6626190021052
+    },
+    {
+      "build_ms": 13.304369000252336,
+      "disk_bytes": 208457,
+      "engine": "lance",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 128,
+      "ndcg": 1.0,
+      "open_ms": 2066.519921998406,
+      "p50_ms": 1.6820769978949102,
+      "p95_ms": 2.764000698880409,
+      "p99_ms": 3.8431360618414976,
+      "peak_kib": 274500,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 2141.8990710008075,
+      "restore_ms": 1986.3482969994948
+    },
+    {
+      "build_ms": 45.094036002410576,
+      "disk_bytes": 40957093,
+      "engine": "pgvector",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 128,
+      "ndcg": 1.0,
+      "open_ms": 972.6613819984777,
+      "p50_ms": 0.488977999339113,
+      "p95_ms": 0.8756568004173458,
+      "p99_ms": 1.130963959913056,
+      "peak_kib": 63396,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 335.2822050001123,
+      "restore_ms": 332.6738639989344
+    },
+    {
+      "build_ms": 0.8414340009039734,
+      "disk_bytes": 202931,
+      "engine": "exact",
+      "exact_overlap": 1.0,
+      "mrr": 1.0,
+      "n": 128,
+      "ndcg": 1.0,
+      "open_ms": 0.01907299883896485,
+      "p50_ms": 0.02383799983363133,
+      "p95_ms": 0.024925601610448208,
+      "p99_ms": 0.04104935011127962,
+      "peak_kib": 49776,
+      "precision": 0.3333333333333333,
+      "recall": 1.0,
+      "restart_ms": 0.34923099883599207,
+      "restore_ms": 0.34599699938553385
+    }
+  ],
+  "versions": {
+    "PostgreSQL": "16.16",
+    "chromadb": "1.5.9",
+    "faiss-cpu": "1.16.1",
+    "graphiti-core": "0.32.1",
+    "lancedb": "0.42.1",
+    "langgraph": "1.2.24",
+    "mcp": "1.30.0",
+    "nemoguardrails": "0.25.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "orjson": "3.13.0",
+    "pgvector": "1.0.0",
+    "psycopg": "3.3.10",
+    "pyrit": "1.2.1",
+    "qdrant-client": "1.20.1",
+    "relate-db": "1.0.1"
+  },
+  "workflows": {
+    "assessed": [
+      {
+        "actual": "rising",
+        "agent_steps": 8,
+        "duration_ms": 1776,
+        "expected": "rising",
+        "llm_calls": 0,
+        "missing": 0,
+        "model_status": "not_run",
+        "outcome": "continue_monitoring",
+        "retries": 0,
+        "rounds": 1,
+        "semantic_references": 3,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      },
+      {
+        "actual": "falling",
+        "agent_steps": 10,
+        "duration_ms": 864,
+        "expected": "falling",
+        "llm_calls": 0,
+        "missing": 0,
+        "model_status": "not_run",
+        "outcome": "review_anomaly",
+        "retries": 0,
+        "rounds": 2,
+        "semantic_references": 3,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      },
+      {
+        "actual": "insufficient_evidence",
+        "agent_steps": 10,
+        "duration_ms": 650,
+        "expected": "insufficient_evidence",
+        "llm_calls": 0,
+        "missing": 22,
+        "model_status": "not_run",
+        "outcome": "review_anomaly",
+        "retries": 0,
+        "rounds": 2,
+        "semantic_references": 3,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      },
+      {
+        "actual": "unchanged",
+        "agent_steps": 8,
+        "duration_ms": 665,
+        "expected": "unchanged",
+        "llm_calls": 0,
+        "missing": 0,
+        "model_status": "not_run",
+        "outcome": "historical_only",
+        "retries": 0,
+        "rounds": 1,
+        "semantic_references": 3,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      }
+    ],
+    "baseline": [
+      {
+        "actual": null,
+        "agent_steps": 4,
+        "duration_ms": 1848,
+        "expected": "rising",
+        "llm_calls": 0,
+        "missing": null,
+        "model_status": "not_run",
+        "outcome": "continue_monitoring",
+        "retries": 0,
+        "rounds": null,
+        "semantic_references": 0,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      },
+      {
+        "actual": null,
+        "agent_steps": 4,
+        "duration_ms": 670,
+        "expected": "falling",
+        "llm_calls": 0,
+        "missing": null,
+        "model_status": "not_run",
+        "outcome": "review_anomaly",
+        "retries": 0,
+        "rounds": null,
+        "semantic_references": 0,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      },
+      {
+        "actual": null,
+        "agent_steps": 4,
+        "duration_ms": 628,
+        "expected": "insufficient_evidence",
+        "llm_calls": 0,
+        "missing": null,
+        "model_status": "not_run",
+        "outcome": "review_anomaly",
+        "retries": 0,
+        "rounds": null,
+        "semantic_references": 0,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      },
+      {
+        "actual": null,
+        "agent_steps": 4,
+        "duration_ms": 633,
+        "expected": "unchanged",
+        "llm_calls": 0,
+        "missing": null,
+        "model_status": "not_run",
+        "outcome": "historical_only",
+        "retries": 0,
+        "rounds": null,
+        "semantic_references": 0,
+        "tool_calls": 1,
+        "tool_status": "validated"
+      }
+    ]
+  }
+}

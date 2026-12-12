@@ -1,6 +1,7 @@
 """Private Codespaces launcher and offline operator client."""
 import argparse
 import os
+import re
 from pathlib import Path
 import secrets
 import sys
@@ -10,6 +11,21 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def source_revision():
+    """Only propagate a Git object ID. A disposable browser copy carries its source ID."""
+    try:
+        if (ROOT / ".git").exists():
+            result = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "HEAD"],
+                                    env={"PATH": "/usr/bin:/bin"}, capture_output=True, timeout=3, check=True)
+            value = result.stdout.decode("ascii").strip()
+        else:
+            with (ROOT / "REVISION").open("r", encoding="ascii") as stream:
+                value = stream.read(42).strip()
+        return value if re.fullmatch("[0-9a-f]{40}", value) else ""
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return ""
 
 
 def private_environment():
@@ -194,6 +210,7 @@ def main():
         cmd = ["uvicorn", "citymind.main:app", "--host", "127.0.0.1", "--port", "8000"]
     else:
         demo = args.command == "demo"
+        os.environ["CITYMIND_UI_REVISION"] = source_revision()
         os.environ.update(CITYMIND_DASHBOARD_AUTH_MODE="local", CITYMIND_DASHBOARD_API_URL="http://127.0.0.1:8000")
         cmd = ["streamlit", "run", str(ROOT / "src/citymind/dashboard" / ("demo_app.py" if demo else "app.py")),
                "--server.address=127.0.0.1", "--server.port=" + ("8503" if demo else "8501")]

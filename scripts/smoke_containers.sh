@@ -121,7 +121,7 @@ workspace.text_input[0].set_value("wrong").run()
 assert not workspace.button and not workspace.exception
 workspace.text_input[0].set_value(os.environ["CITYMIND_WORKSPACE_PASSWORD"]).run()
 assert not workspace.exception and not workspace.error
-assert any(item.value == "Backend connected · Ready" for item in workspace.success)
+assert any(item.value == ":green-badge[Backend connected · Ready]" for item in workspace.markdown)
 assert any(item.label == "Samples" and item.value == "0" for item in workspace.metric)
 
 for page in ("Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
@@ -129,6 +129,9 @@ for page in ("Air Quality", "Anomalies", "Incidents", "Investigations", "Observa
     assert not workspace.exception and not workspace.error, page
     assert workspace.session_state.workspace_page == page
 assert workspace.title[0].value == "Multi-City Control Center"
+workspace.button(key="nav_AI Engineering Lab").click().run()
+assert not workspace.error and not workspace.exception and len(workspace.tabs) == 5
+assert workspace.title[0].value == "AI Engineering Lab"
 
 demo_path = str(dashboard / "demo_app.py")
 os.environ.pop("CITYMIND_OFFLINE_DEMO", None)
@@ -140,6 +143,8 @@ os.environ["CITYMIND_OFFLINE_DEMO"] = "1"
 demo = AppTest.from_file(demo_path, default_timeout=30).run()
 try:
     assert not demo.exception and not demo.error
+    demo.button(key="nav_AI Engineering Lab").click().run()
+    assert not demo.error and not demo.exception and len(demo.tabs) == 5
     demo.button(key="nav_Multi-City").click().run()
     next(box for box in demo.selectbox if box.label == "Optional city").select("barcelona")
     next(button for button in demo.button if button.label == "Activate offline city").click().run()

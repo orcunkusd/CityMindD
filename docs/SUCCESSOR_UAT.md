@@ -15,8 +15,9 @@ Each row has private Streamlit AppTest coverage for Demo and the empty and fixtu
 | Investigations | Check simulated evidence gaps | Select an approved reading. Confirm local MCP. Inspect elapsed time, model status, references and timeline. Verify review precedes acknowledgment. Reload after restart |
 | Observability | Check simulated telemetry label | Compare process timings and filtered trace IDs, inspect AI Security and Evaluation. Separate historical test audit from live process |
 | Multi-City | Compare two cities, filter stations by bounds, change period and run activation exercise | Inspect missing sources. Only with a reviewed pin compare matching hourly series. Treat coordinates as station points, no external map tiles |
+| AI Engineering Lab | Switch corpora and metrics, inspect all five tabs, verify historical labeling and both downloads | Compare the same snapshot with Demo, inspect decision records and the production hold, verify no operator prompt |
 
-Do not create records for screenshots. Use disposable isolated test storage for fixture workflows. Real operator mutations require Owner-authorized records and actions. Local MCP server execution was tested. Groq, field data, pretrained ONNX, NeMo and PyRIT have no live evidence. Production and personal attribution are outside this review.
+Do not create records for screenshots. Use disposable isolated test storage for fixture workflows. Real operator mutations require Owner-authorized records and actions. Local MCP server execution was tested. The Lab contains historical local ONNX, NeMo and PyRIT results. Groq and verified field data remain unavailable. Production and personal attribution are outside this review.
 
 ## Verification
 
@@ -30,9 +31,9 @@ PYTHONPATH=src "$P" -B -m citymind.evaluation.policy_cases
 
 Both wrappers require bubblewrap and isolated loopback. Preserve failed attempts. Do not retry without isolation. The synthetic policy benchmark runs independently of the 46 original cases. See [guardrail methodology](AI_SECURITY.md).
 
-Use a distinct approved Chromium and Playwright environment with loopback-only networking, working browser sandbox, Python application dependencies and no real credentials. Run python -B scripts/browser_acceptance.py in that environment. It uses disposable workspaces and fresh contexts at device scale one. Verify each screenshot and measurements.json manually. The script has not run through browser setup in this Codespace.
+Use a distinct approved Chromium and Playwright environment with loopback-only networking, working browser sandbox, Python application dependencies and no real credentials. Run python -B scripts/browser_acceptance.py in that environment. It uses disposable workspaces and fresh contexts at device scale one. Verify each screenshot and measurements.json manually. Include the five Lab panels, both export formats and the graph alternative.
 
-For **each** mode at 1366×768, 1440×900, 1920×1080, 768×1024 and 390×844, reset zoom to 100%, open all seven destinations by keyboard, exercise sidebar collapse, and inspect focus, title and KPI visibility, horizontal overflow, clipped labels, table scrolling, chart alternatives and contrast. Record pass or failure per item against [the 90-point target](SUCCESSOR.md). CSS palette tests cover selected static pairs only. All ten mode/size combinations are currently unverified. Previous screenshots and Demo approval belong to the RC.
+For **each** mode at 1366×768, 1440×900, 1920×1080, 768×1024 and 390×844, reset zoom to 100%, open all eight destinations by keyboard, exercise sidebar collapse, and inspect focus, title and KPI visibility, horizontal overflow, clipped labels, table scrolling, chart alternatives and contrast. Record pass or failure per item against [the 90-point target](SUCCESSOR.md). CSS palette tests cover selected static pairs only. Owner visual acceptance is pending. Previous screenshots and Demo approval belong to the RC.
 
 ## Troubleshooting
 

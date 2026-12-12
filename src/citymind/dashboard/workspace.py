@@ -21,6 +21,7 @@ def render(client=None):
             "Investigations": "◎  AI Investigations",
             "Observability": "◈  Observability",
             "Multi-City": "◎  Multi-City",
+            "AI Engineering Lab": "◫  AI Engineering Lab",
         }
 
         def select_page(name):
@@ -68,7 +69,11 @@ def render(client=None):
 
     with st.spinner("Loading workspace…"):
         try:
-            pages[page](client)
+            if page == "AI Engineering Lab":
+                from citymind.dashboard.lab.view import render as render_lab
+                render_lab()
+            else:
+                pages[page](client)
         except DashboardAPIError as error:
             st.error(str(error))
             return

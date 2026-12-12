@@ -46,11 +46,15 @@ def check():
                 next(b for b in app.button if b.label == "Sign out").click().run()
                 assert not app.button and not app.text_input[0].value
                 app.text_input[0].set_value(password).run()
-                for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
+                for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City", "AI Engineering Lab"):
                     app.button(key="nav_" + page).click().run()
                     print("Empty", page, [e.value for e in app.error])
                     assert not app.exception and not app.error
                     assert app.session_state.workspace_page == page
+                    if page == "AI Engineering Lab":
+                        assert len(app.tabs) == 5 and not app.text_input
+                        assert any(m.label == "ChromaDB recall@3" for m in app.metric)
+                        assert len(app.get("download_button")) == 2
                 url = "/api/v1/investigations"
                 assert client.get(url).status_code == 401
                 body = dict(value=95.0, measured_at=datetime.now(timezone.utc).isoformat())
@@ -121,11 +125,15 @@ def check():
                 assert all(r["request"] == receipt["request"] for r in stages)
                 assert any(r["stage"] == "tool" for r in detail["policy"]["events"])
             (raw / "openaq_pm25_fixture.json").unlink()
-            for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
+            for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City", "AI Engineering Lab"):
                 app.button(key="nav_" + page).click().run()
                 print(page, [e.value for e in app.error])
                 assert not app.exception and not app.error
                 assert app.session_state.workspace_page == page
+                if page == "AI Engineering Lab":
+                    assert len(app.tabs) == 5 and not app.text_input
+                    assert any(m.label == "ChromaDB recall@3" for m in app.metric)
+                    assert len(app.get("download_button")) == 2
                 if page == "Overview":
                     assert any("24 hours" in message.value for message in app.warning)
                 if page == "Observability":
