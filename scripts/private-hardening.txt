@@ -86,6 +86,7 @@ tests/hardening/test_p04_bounded_scratch.py::test_scratch_requires_exact_caps_an
 tests/hardening/test_private_scope.py::test_json_boundary
 tests/hardening/test_private_scope.py::test_preopen_settings
 tests/hardening/test_private_scope.py::test_private_receipts_are_run_bound
+tests/hardening/test_private_scope.py::test_production_entry_refuses_private
 tests/hardening/test_product_workspace.py::test_archive_rejects_conflict_outside_page
 tests/hardening/test_product_workspace.py::test_archive_requires_private_file
 tests/hardening/test_product_workspace.py::test_cache_ambiguous_source

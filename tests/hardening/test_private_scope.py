@@ -31,3 +31,13 @@ def test_preopen_settings(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="constructor"):
         with store.persistent_client(tmp_path):
             pytest.fail("entered")
+
+
+def test_production_entry_refuses_private(tmp_path):
+    from pathlib import Path
+    import subprocess
+    for name in ("build_verified_images", "ci_verified_image_scan"):
+        path = Path(__file__).parents[2] / "scripts" / (name + ".sh")
+        result = subprocess.run(["/bin/bash", str(path), "--acceptance"], capture_output=True,
+                                env={"CITYMIND_PRIVATE_RECEIPT": str(tmp_path / "private.json")})
+        assert result.returncode == 2 and b"Private evidence" in result.stderr

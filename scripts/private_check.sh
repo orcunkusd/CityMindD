@@ -29,7 +29,7 @@ start=$(date +%s)
 env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 timeout -k 5 300 bwrap --die-with-parent --unshare-user --unshare-net --unshare-pid --unshare-ipc \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
-    --ro-bind /etc/alternatives/cc /etc/alternatives/cc --ro-bind /etc/ssl/openssl.cnf /etc/ssl/openssl.cnf --ro-bind /etc/ssl/certs /etc/ssl/certs --ro-bind "$venv" "$venv" --ro-bind "$base" "$base" \
+    --symlink /usr/bin/gcc /etc/alternatives/cc --ro-bind /etc/ssl/openssl.cnf /etc/ssl/openssl.cnf --ro-bind /etc/ssl/certs /etc/ssl/certs --ro-bind "$venv" "$venv" --ro-bind "$base" "$base" \
     --dev /dev --proc /proc --bind "$out/work" /tmp --bind "$out/results" /results \
     --ro-bind "$out/tree" /project --chdir /project --setenv HOME /tmp --setenv TMPDIR /tmp \
     --setenv PYTHONPATH /project/src:/project/scripts:/project --setenv PYTHONDONTWRITEBYTECODE 1 \
