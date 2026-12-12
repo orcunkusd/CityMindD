@@ -2,6 +2,7 @@
 # Scan exact saved runtime images with a checksum-verified Trivy and fresh advisory data.
 set -euo pipefail
 umask 077
+if [[ -v CITYMIND_PRIVATE_RECEIPT ]]; then echo "Private evidence cannot authorize production" >&2; exit 2; fi
 repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 if ! { (( $# == 2 )) && [[ $1 == --baseline ]]; } &&
    ! { (( $# == 7 )) && [[ $1 == --acceptance ]]; }; then

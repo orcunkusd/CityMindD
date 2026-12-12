@@ -2,6 +2,7 @@
 # Build the two runtime images from independently approved local artifacts.
 set -euo pipefail
 umask 077
+if [[ -v CITYMIND_PRIVATE_RECEIPT ]]; then echo "Private evidence cannot authorize production" >&2; exit 2; fi
 
 mode=${1:-}
 case "$mode:$#" in

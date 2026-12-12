@@ -1,6 +1,7 @@
 """Central API transport security middleware."""
 
 import asyncio
+from citymind.bounded_json import decode
 import logging
 
 from starlette.responses import JSONResponse
@@ -189,6 +190,13 @@ class APISecurityMiddleware:
 
                 if not message.get("more_body", False):
                     break
+
+            if body and method == "POST":
+                try:
+                    decode(bytes(body), limit=MAX_REQUEST_BYTES)
+                except ValueError:
+                    await reject(422, "Request validation failed")
+                    return
 
             delivered = False
 

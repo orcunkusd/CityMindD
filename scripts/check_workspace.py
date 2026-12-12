@@ -115,6 +115,24 @@ def check():
             api.wait(timeout=10)
             app.run()
             assert any("Backend unavailable" in message.value for message in app.error)
+            api = subprocess.Popen(api.args, cwd=work, env=env)
+            with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False,
+                              headers={"X-API-Key": viewer}) as restored:
+                for _ in range(150):
+                    try:
+                        if restored.get("/ready").is_success:
+                            break
+                    except httpx.ConnectError:
+                        pass
+                    time.sleep(.1)
+                else:
+                    raise RuntimeError("API restart failed")
+                assert len(restored.get("/api/v1/workspace/history").json()["measurements"]) == 2
+                assert restored.get(url).json()["investigations"]
+                assert len(restored.get("/api/v1/workspace/" + prefix.rstrip("/")).json()["events"]) == 2
+            app.run()
+            assert not app.error and not app.exception
+            print("Restart and persisted history verified")
         finally:
             api.terminate()
             api.wait(timeout=10)
