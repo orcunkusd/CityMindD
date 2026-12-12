@@ -45,5 +45,6 @@ async def run(profile, measurement):
         if profile == "groq" and state.get("llm_status") == "completed":
             from citymind.llm.schemas import InvestigationOutput
             analysis = InvestigationOutput.model_validate(state["llm_investigation"])
-            output["advisory_only"] = analysis.model_dump(mode="json")
+            if references:
+                output["advisory_only"] = {"recommendation": analysis.recommendation}
         return output

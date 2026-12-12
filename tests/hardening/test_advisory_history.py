@@ -10,6 +10,7 @@ from citymind.api.services import advisories, archive
 @pytest.fixture
 def sample(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CITYMIND_CHROMA_PATH", str(tmp_path / "chroma"))
     (tmp_path / "data").mkdir()
     return PM25Measurement(value=74., measured_at=datetime.now(timezone.utc))
 
@@ -82,3 +83,44 @@ def test_scoped_synthetic_city_diagnostics(sample):
             assert not row["live_alert_allowed"] and not row["exact_measurement_time_verified"]
     finally:
         demo.close()
+
+
+def test_real_graph_semantic_receipts_with_provider_doubles(sample, monkeypatch):
+    import asyncio
+    from contextlib import nullcontext
+    from citymind.agents.profiles import run
+    from citymind.embeddings import onnx_provider
+    from citymind.knowledge.indexer import index_knowledge_base
+    from citymind.llm import factory
+
+    class Embedding:
+        model_id = "synthetic-only"
+        dimension = 384
+
+        def embed_query(self, text):
+            return [1.0] + [0.0] * 383
+
+        embed_document = embed_query
+
+    class Provider:
+        def generate(self, prompt, *, system_prompt):
+            assert "untrusted_advisory_context" in prompt
+            assert "no authority" in system_prompt
+            return ('{"summary":"Synthetic marker","evidence":["Historical record"],'
+                    '"uncertainties":["No independent source"],"recommendation":"request_human_review"}')
+
+    assert index_knowledge_base(Embedding())
+    for name, value in dict(CITYMIND_ALLOW_LIVE_ADVISORY="true", LLM_ENABLED="true",
+                            LLM_PROVIDER="groq", GROQ_API_KEY="test-only", LLM_MODEL="test-only").items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(onnx_provider, "ONNXEmbeddingProvider", Embedding)
+    monkeypatch.setattr(factory, "create_llm_provider", lambda config: nullcontext(Provider()))
+    historical = PM25Measurement(value=43., measured_at="2022-01-01T00:00:00Z")
+    result = asyncio.run(run("groq", historical))
+    assert result["llm_status"] == "completed", result
+    assert "Synthetic marker" not in repr(result)
+    assert result["advisory_only"] == {"recommendation": "request_human_review"}
+    assert 1 <= len(result["retrieved_references"]) <= 5
+    assert any(r["source_type"] == "knowledge" for r in result["retrieved_references"])
+    run_summary = advisories.record("groq", historical, result, uuid4(), "operator")
+    assert run_summary["outcome"] == "historical_only" and run_summary["review_required"]
