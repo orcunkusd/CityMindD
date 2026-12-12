@@ -1,83 +1,49 @@
-"""Historical air quality visualization."""
-
+"""UTC archive browser and local-only import."""
+import csv
 import pandas as pd
 import streamlit as st
 
-from citymind.dashboard.api_client import DashboardAPIError
+from citymind.dashboard.controls import command
+from citymind.dashboard.scenario import FACTORS
 
 
 def render(client):
-
-    st.title("Air Quality Monitoring")
-
-    st.caption(
-        "OpenAQ historical PM2.5 measurements | Izmir"
-    )
-
-    limit = st.select_slider(
-        "Measurement records",
-        options=[10, 20, 50, 100],
-        value=50,
-    )
-
-    try:
-        result = client.measurements(limit=limit)
-
-    except DashboardAPIError as exc:
-        st.error(str(exc))
+    st.title("Air Quality")
+    st.caption(f"{client.city} · UTC · Concentration in µg/m³")
+    command(client, "refresh", "Import approved local OpenAQ cache")
+    st.info("AQI unavailable. Hourly coverage, averaging period and applicable regulatory standard "
+            "must be verified before an index can be reported.")
+    left, middle, right = st.columns(3)
+    pollutant = left.selectbox("Pollutant", list(FACTORS) if client.synthetic else ["PM2.5"])
+    rows = client.series(pollutant)
+    if not rows:
+        st.warning("No measurements. Check the authorized local archive and OpenAQ sensor 2078778.")
         return
-
-    records = result.get("measurements", [])
-
-    if not records:
-        st.info("No historical measurements available.")
+    frame = pd.DataFrame(rows)
+    frame["measured_at"] = pd.to_datetime(frame.measured_at, utc=True, format="ISO8601")
+    station = middle.selectbox("Station", ["All", *frame.station.unique()])
+    window = right.selectbox("History", ["24 hours", "7 days", "30 days", "All available"])
+    if station != "All":
+        frame = frame[frame.station == station]
+    latest = frame.measured_at.max()
+    day = st.date_input("Through date (UTC)", latest.date(), min_value=frame.measured_at.min().date(),
+                        max_value=latest.date())
+    end = min(latest, pd.Timestamp(day, tz="UTC") + pd.Timedelta(days=1) - pd.Timedelta(seconds=1))
+    frame = frame[frame.measured_at <= end]
+    if window != "All available":
+        frame = frame[frame.measured_at > end - pd.Timedelta(window)]
+    if frame.empty:
+        st.info("No readings in this window.")
         return
-
-    frame = pd.DataFrame(records)
-
-    frame["measured_at"] = pd.to_datetime(
-        frame["measured_at"],
-        utc=True, format="ISO8601",
-    )
-
-    frame = frame.sort_values("measured_at")
-
-    st.caption("OpenAQ · Station 2946 · Sensor 2078778 · All timestamps in UTC")
-    columns = st.columns(3)
-
-    columns[0].metric(
-        "Average PM2.5",
-        f"{frame['value'].mean():.1f}",
-    )
-
-    columns[1].metric(
-        "Maximum PM2.5",
-        f"{frame['value'].max():.1f}",
-    )
-
-    columns[2].metric(
-        "Minimum PM2.5",
-        f"{frame['value'].min():.1f}",
-    )
-
-    st.caption(
-        "Unit: µg/m³ | Statistics cover returned records only."
-    )
-
-    st.line_chart(
-        frame,
-        x="measured_at",
-        y="value",
-    )
-
-    st.subheader("Measurement Records")
-
-    st.dataframe(
-        frame,
-        hide_index=True,
-        width="stretch",
-    )
-
-    st.caption(
-        "Historical measurements are not a live AQI feed."
-    )
+    st.caption(f"{len(frame)} samples · Through {end} · {rows[0]['source']} · License {rows[0]['license']}")
+    st.line_chart(frame, x="measured_at", y="value", color="station", height=310)
+    st.dataframe(frame.sort_values("measured_at", ascending=False), hide_index=True, width="stretch")
+    st.subheader("Station comparison")
+    st.dataframe(frame.groupby("station").value.agg(["count", "mean", "max"]), width="stretch")
+    if client.synthetic:
+        export = frame.map(lambda x: "'" + x if isinstance(x, str) and
+                           x.lstrip().startswith(("=", "+", "-", "@")) else x)
+        st.download_button("Download synthetic CSV", export.to_csv(index=False, quoting=csv.QUOTE_ALL),
+                           "synthetic.csv", "text/csv")
+    else:
+        st.caption("Export disabled pending license verification. Up to 3,000 recent samples.")

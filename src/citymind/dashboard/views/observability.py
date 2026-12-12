@@ -56,10 +56,24 @@ def render(client):
     reports = evaluation.get("reports", {})
     workflow = components.get("workflow", {})
 
-    st.info(
-        "Historical development telemetry. "
-        "These metrics may include synthetic and test executions."
-    )
+    if client.synthetic:
+        st.info("Simulated telemetry only. All displayed events are synthetic.")
+    else:
+        st.subheader("Local API · Current process")
+        minutes = st.selectbox("HTTP window in minutes", [5, 15, 60, 1440])
+        import time
+        recent = [row for row in client.requests() if row["timestamp"] >= time.time() - minutes * 60]
+        if recent:
+            frame = pd.DataFrame(recent)
+            frame["timestamp"] = pd.to_datetime(frame.timestamp, unit="s", utc=True)
+            st.caption(f"Latest {len(frame)} requests (512 retained) · P95 {frame.duration_ms.quantile(.95):.0f} ms")
+            st.line_chart(frame, x="timestamp", y="duration_ms", height=180)
+            with st.expander("HTTP outcomes and request IDs"):
+                st.dataframe(frame.iloc[::-1], hide_index=True)
+        st.subheader("Historical development telemetry")
+        timeline(client)
+        st.info("Includes synthetic and test activity. Blocked requests are separate from failures. "
+                "These figures do not measure production reliability.")
 
     st.caption(
         f"Snapshot generated: "
@@ -525,3 +539,22 @@ def render(client):
 
     with st.expander("Technical metrics snapshot"):
         st.json(summary)
+
+
+def timeline(client):
+    if client.synthetic:
+        return
+    with st.expander("Development audit · Workflow, agent and tool timeline"):
+        if not st.checkbox("Load up to 512 audit events"):
+            return
+        events = client.traces()
+        if not events:
+            st.caption("No valid events available.")
+            return
+        frame = pd.DataFrame(events).sort_values("time", ascending=False)
+        trace = st.selectbox("Correlation ID", ["All", *frame.trace.unique()])
+        if trace != "All":
+            frame = frame[frame.trace == trace]
+        st.dataframe(frame, hide_index=True, width="stretch")
+        if "provider" in frame:
+            st.dataframe(frame.groupby(["provider", "outcome"]).size().rename("Events"))

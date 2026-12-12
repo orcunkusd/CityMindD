@@ -1,5 +1,7 @@
 """Outer HTTP correlation, including errors rendered by Starlette."""
 
+from collections import deque
+from time import time
 import asyncio
 import json
 import logging
@@ -14,6 +16,7 @@ from citymind.audit.schemas import new_identifier
 from citymind.observability.request import active_request_id
 
 
+recent_http = deque(maxlen=512)
 _HEADER = b"x-request-id"
 _completion_logging_failure = Event()
 
@@ -115,6 +118,7 @@ def _log_completion(request_id, status, complete, failure, started):
         "outcome": outcome,
         "duration_ms": max(0, int((monotonic() - started) * 1000)),
     }
+    recent_http.append(dict(event, timestamp=time()))
     try:
         level = logging.ERROR if outcome in {"application_error", "server_error"} else logging.INFO
         _LOGGER.log(level, json.dumps(event, separators=(",", ":"), ensure_ascii=True))

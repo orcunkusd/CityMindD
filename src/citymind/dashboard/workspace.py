@@ -1,0 +1,78 @@
+"""Shared navigation for strictly separate data sources."""
+import streamlit as st
+from citymind.dashboard.api_client import DashboardAPIError
+from citymind.dashboard.ui import footer
+from citymind.dashboard.views import (
+    overview, air_quality, anomalies, incidents, investigations, observability, multi_city,
+)
+
+
+def render(client=None):
+    demo = client is None
+    with st.sidebar:
+        st.caption("WORKSPACE")
+
+        if "workspace_page" not in st.session_state:
+            st.session_state.workspace_page = "Overview"
+
+        navigation = {
+            "Overview": "▦  Overview",
+            "Air Quality": "◉  Air Quality",
+            "Anomalies": "◇  Anomalies",
+            "Incidents": "▤  Incidents",
+            "Investigations": "◎  AI Investigations",
+            "Observability": "◈  Observability",
+            "Multi-City": "◎  Multi-City",
+        }
+
+        def select_page(name):
+            st.session_state.workspace_page = name
+
+        for name, label in navigation.items():
+
+            st.button(
+                label,
+                on_click=select_page,
+                args=(name,),
+                key=f"nav_{name}",
+                type=(
+                    "primary"
+                    if st.session_state.workspace_page == name
+                    else "secondary"
+                ),
+                width="stretch",
+            )
+
+        page = st.session_state.workspace_page
+
+        st.divider()
+
+        if demo:
+            from citymind.dashboard.scenario import CENTRES, Scenario
+            city = st.selectbox("Scenario city", list(CENTRES))
+            client = Scenario(city, st.session_state.get("selected_" + city))
+        else:
+            st.caption("İzmir · Local archive")
+            st.button("↻ Reload workspace", width="stretch")
+    if demo:
+        st.warning("SYNTHETIC DEMO · " + client.city + " · January 2026 UTC · No operational access")
+
+    pages = {
+        "Overview": overview.render,
+        "Air Quality": air_quality.render,
+        "Anomalies": anomalies.render,
+        "Incidents": incidents.render,
+        "Investigations": investigations.render,
+        "Observability": observability.render,
+        "Multi-City": multi_city.render,
+    }
+
+    with st.spinner("Loading workspace…"):
+        try:
+            pages[page](client)
+        except DashboardAPIError as error:
+            st.error(str(error))
+        except (ValueError, KeyError, TypeError, IndexError):
+            st.error("Unexpected backend data. Refresh or check the API.")
+
+    footer()

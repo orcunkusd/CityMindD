@@ -1,4 +1,4 @@
-"""Read-only dashboard client for CITYMIND API."""
+"""Viewer client with separately authenticated loopback commands."""
 
 from uuid import UUID
 
@@ -23,10 +23,27 @@ class CityMindAPIClient:
         "/api/v1/metrics",
         "/api/v1/evaluations",
         "/api/v1/dashboard/summary",
+        "/api/v1/workspace/history",
+        "/api/v1/workspace/traces",
+        "/api/v1/workspace/requests",
     })
 
     def __init__(self, config: DashboardConfig):
         self.config = config
+        self._session = None
+
+    def __enter__(self):
+        self._session = httpx.Client(base_url=self.config.api_url, timeout=self.config.timeout_seconds,
+                                     headers={"X-API-Key": self.config.api_key, "Accept": "application/json"},
+                                     trust_env=False, follow_redirects=False)
+        return self
+
+    def __exit__(self, *exc):
+        self._session.close()
+        self._session = None
+
+    def traces(self):
+        return self._get("/api/v1/workspace/traces")["events"]
 
     def _get(self, path: str, params=None) -> dict:
 
@@ -64,6 +81,8 @@ class CityMindAPIClient:
 
         if (
             path not in self.ALLOWED_ENDPOINTS
+            and not (path.startswith("/api/v1/workspace/reviews/") and path.split("/")[-1].isascii()
+                     and path.split("/")[-1].isdigit() and path.count("/") == 5)
             and not valid_incident_path
             and not valid_investigation_path
         ):
@@ -73,21 +92,11 @@ class CityMindAPIClient:
 
         try:
 
-            with httpx.Client(
-                base_url=self.config.api_url,
-                headers={
-                    "X-API-Key": self.config.api_key,
-                    "Accept": "application/json",
-                },
-                timeout=self.config.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
-
-                response = client.get(
-                    path,
-                    params=params,
-                )
+            if self._session is None:
+                with self:
+                    response = self._session.get(path, params=params)
+            else:
+                response = self._session.get(path, params=params)
 
         except httpx.RequestError:
             raise DashboardAPIError(
@@ -193,3 +202,43 @@ class CityMindAPIClient:
         return self._get(
             f"/api/v1/investigations/{identifier}"
         )
+
+    synthetic = False
+    city = "Izmir"
+
+    def series(self, pollutant="PM2.5"):
+        if pollutant != "PM2.5":
+            return []
+        rows = self._get("/api/v1/workspace/history")["measurements"]
+        return [dict(city=self.city, station=str(row["station_id"]), pollutant=pollutant,
+                     source=row["source"], license="Unverified", unit=row["unit"],
+                     value=row["value"], measured_at=row["measured_at"]) for row in rows]
+
+    def requests(self):
+        return self._get("/api/v1/workspace/requests")["requests"]
+
+    def reviews(self, identifier):
+        if type(identifier) is not int or identifier <= 0:
+            raise DashboardAPIError("Invalid incident")
+        return self._get(f"/api/v1/workspace/reviews/{identifier}")["events"]
+
+    def command(self, key, action, body=None, identifier=None):
+        if self.config.api_url != "http://127.0.0.1:8000" or not (
+                32 <= len(key) <= 256 and key.isascii() and key.isalnum()):
+            raise DashboardAPIError("A local operator credential is required")
+        routes = {"refresh": "workspace/refresh", "offline": "investigations",
+                  "mcp": "workspace/advisory/mcp", "groq": "workspace/advisory/groq"}
+        if action in ("reviewed", "acknowledged") and type(identifier) is int and identifier > 0:
+            route = f"workspace/reviews/{identifier}/{action}"
+        elif action in routes:
+            route = routes[action]
+        else:
+            raise DashboardAPIError("Unknown command")
+        try:
+            with httpx.Client(trust_env=False, timeout=45, follow_redirects=False) as client:
+                response = client.post(self.config.api_url + "/api/v1/" + route,
+                                       headers={"X-API-Key": key}, json=body)
+                response.raise_for_status()
+                return response.json()
+        except (ValueError, httpx.HTTPError):
+            raise DashboardAPIError("Command denied or unavailable. Check history before retrying.") from None

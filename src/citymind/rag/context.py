@@ -1,12 +1,16 @@
 """Build bounded, source-attributed RAG context."""
 
 import json
+from contextvars import ContextVar
 from pathlib import Path
 
 from citymind.memory.incident_integrity import verify_incident_integrity
 
 from citymind.knowledge.integrity import verify_knowledge_integrity
 from citymind.memory.semantic_store import MAX_SEMANTIC_SEARCH_LIMIT, validate_retrieval_result
+
+# Request-local reference receipt. Never capture prompts or document bodies.
+reference_receipt: ContextVar[list | None] = ContextVar("rag_references", default=None)
 
 MAX_CONTEXT_CHARS = 6000
 MAX_CONTEXT_DOCUMENTS = 5
@@ -69,4 +73,9 @@ def build_rag_context(
             continue
         seen.add(result["vector_id"])
 
+    receipt = reference_receipt.get()
+    if receipt is not None:
+        receipt[:] = [{key: entry[key] for key in ("document_id", "source_type", "source_reference",
+                                                   "historical", "distance")}
+                      for entry in context["documents"]]
     return json.dumps(context, ensure_ascii=False)

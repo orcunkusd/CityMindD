@@ -7,13 +7,8 @@ import streamlit as st
 from citymind.dashboard.ui import (
     apply_theme,
     brand,
-    footer,
 )
-from citymind.dashboard.views.multi_city import (
-    render_demo,
-)
-
-
+from citymind.dashboard.workspace import render
 st.set_page_config(
     page_title="CITYMIND | Offline Demo",
     page_icon="🌐",
@@ -35,5 +30,4 @@ with st.sidebar:
     st.caption("SYNTHETIC OFFLINE DEMO")
     st.caption("No operational access")
 
-render_demo()
-footer()
+render()

@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from citymind.dashboard.controls import command
 from citymind.dashboard.api_client import DashboardAPIError
 from citymind.dashboard.ui import empty_state
 
@@ -81,6 +82,8 @@ def render(client):
 
         return
 
+    query = st.text_input("Search ID, date or decision").strip().casefold()
+    records = [r for r in records if query in f"{r['id']} {r['measured_at']} {r['decision']}".casefold()]
     filtered = [
         item for item in records
         if severity == "All"
@@ -138,6 +141,20 @@ def render(client):
 
     try:
         incident = client.incident(selected)
+        if not client.synthetic:
+            events = client.reviews(selected)
+            st.subheader("Review history")
+            if events:
+                st.dataframe(events, hide_index=True)
+            if len(events) < 2:
+                stage = ["reviewed", "acknowledged"][len(events)]
+                command(client, stage, "Mark " + stage, identifier=selected)
+            st.caption("Review receipts do not authorize external actions.")
+        related = [r for r in client.investigations(100)["investigations"]
+                   if r.get("incident_id") == selected or (client.synthetic and r.get("id") == selected)]
+        if related:
+            with st.expander("Linked investigations and evidence"):
+                st.json(related)
 
     except DashboardAPIError as exc:
         st.error(str(exc))
@@ -162,7 +179,7 @@ def render(client):
             level = incident.get("severity", "unknown")
 
             if level == "high":
-                st.error("High severity classification")
+                st.warning("High severity classification")
 
             elif level == "review":
                 st.warning("Review recommended")

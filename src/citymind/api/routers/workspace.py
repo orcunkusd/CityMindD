@@ -1,0 +1,91 @@
+"""Authenticated bounded workspace queries and explicit operator commands."""
+import hashlib
+import os
+import sqlite3
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Path
+
+from citymind.api.correlation import recent_http
+from citymind.api.routers.incidents import incident_detail
+from citymind.api.routers.investigations import _execution_slot
+from citymind.api.schemas import PM25Measurement
+from citymind.api.security import require_operator
+from citymind.api.services.archive import history, ingest, review
+from citymind.observability.request import active_request_id
+
+router = APIRouter(prefix="/workspace")
+operator = [Depends(require_operator)]
+
+
+@router.get("/history")
+def archive_history():
+    try:
+        return {"measurements": history(3000)}
+    except (ValueError, OverflowError, sqlite3.Error, OSError):
+        raise HTTPException(503, "Archive unavailable or conflicting") from None
+
+
+@router.get("/requests")
+def requests():
+    return {"requests": list(recent_http)}
+
+
+@router.post("/refresh", dependencies=operator)
+def refresh():
+    try:
+        return ingest()
+    except (ValueError, OverflowError, sqlite3.Error, OSError):
+        raise HTTPException(409, "Archive import rejected") from None
+
+
+def fingerprint(identifier):
+    return hashlib.sha256(incident_detail(identifier).model_dump_json().encode()).hexdigest()
+
+
+@router.get("/reviews/{identifier}")
+def receipts(identifier: int = Path(ge=1, le=2**63-1)):
+    return {"events": review(fingerprint(identifier))}
+
+
+@router.post("/reviews/{identifier}/{stage}", dependencies=operator)
+def transition(stage: Literal["reviewed", "acknowledged"], identifier: int = Path(ge=1, le=2**63-1)):
+    try:
+        return {"events": review(fingerprint(identifier), stage, active_request_id.get())}
+    except ValueError:
+        raise HTTPException(409, "Invalid review transition") from None
+
+
+@router.post("/advisory/{profile}", dependencies=operator)
+async def advisory(profile: Literal["mcp", "groq"], measurement: PM25Measurement):
+    from citymind.agents.profiles import run
+    if (os.getenv("CITYMIND_API_INVESTIGATIONS_ENABLED") != "true"
+            or os.getenv("CITYMIND_API_ADVISORY_PROFILE") != profile):
+        raise HTTPException(403, "Profile disabled")
+    if not _execution_slot.acquire(blocking=False):
+        raise HTTPException(429, "Investigation busy")
+    try:
+        return await run(profile, measurement)
+    except Exception:
+        raise HTTPException(503, "Advisory unavailable") from None
+    finally:
+        _execution_slot.release()
+
+
+@router.get("/traces")
+def traces():
+    from citymind.observability.audit_reader import read_audit_records
+    from citymind.observability.metrics import validated_event
+    from heapq import nlargest
+    events = []
+    records = read_audit_records()["records"]
+    for record in nlargest(512, records, key=lambda r: str(r.get("timestamp", ""))[:40]):
+        try:
+            event, meta = validated_event(record)
+        except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
+            continue
+        events.append(dict(time=event.timestamp, trace=event.correlation_id,
+                           event=event.event_type.value, outcome=event.outcome.value,
+                           **{key: meta[key] for key in ("duration_ms", "provider", "tool_name",
+                               "total_tokens", "error_code", "status_code") if key in meta}))
+    return {"events": events}

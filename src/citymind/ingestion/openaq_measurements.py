@@ -17,7 +17,7 @@ POLLUTANT = "pm25"
 def fetch_pm25_measurements():
     # API anahtarını yükle
     load_dotenv(
-        dotenv_path=Path("/workspaces/CityMind/.env")
+        dotenv_path=Path(".env")
     )
 
     api_key = os.getenv("OPENAQ_API_KEY")

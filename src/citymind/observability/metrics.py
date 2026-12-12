@@ -79,6 +79,38 @@ def new_bucket() -> dict:
     }
 
 
+def validated_event(record):
+    if (
+        record.get("schema_version")
+        != AUDIT_SCHEMA_VERSION
+    ):
+        raise ValueError
+
+    event = AuditEvent(
+        event_type=AuditEventType(
+            record["event_type"]
+        ),
+        component=AuditComponent(
+            record["component"]
+        ),
+        outcome=AuditOutcome(
+            record["outcome"]
+        ),
+        severity=AuditSeverity(
+            record["severity"]
+        ),
+        correlation_id=record["correlation_id"],
+        event_id=record["event_id"],
+        timestamp=record["timestamp"],
+    )
+
+    metadata = sanitize_audit_metadata(
+        record.get("metadata")
+    )
+
+    return event, metadata
+
+
 def aggregate_metrics(records: list[dict]) -> dict:
     """Aggregate validated operational audit events."""
 
@@ -102,33 +134,7 @@ def aggregate_metrics(records: list[dict]) -> dict:
 
     for record in records:
         try:
-            if (
-                record.get("schema_version")
-                != AUDIT_SCHEMA_VERSION
-            ):
-                raise ValueError
-
-            event = AuditEvent(
-                event_type=AuditEventType(
-                    record["event_type"]
-                ),
-                component=AuditComponent(
-                    record["component"]
-                ),
-                outcome=AuditOutcome(
-                    record["outcome"]
-                ),
-                severity=AuditSeverity(
-                    record["severity"]
-                ),
-                correlation_id=record["correlation_id"],
-                event_id=record["event_id"],
-                timestamp=record["timestamp"],
-            )
-
-            metadata = sanitize_audit_metadata(
-                record.get("metadata")
-            )
+            event, metadata = validated_event(record)
 
         except (
             KeyError,

@@ -10,6 +10,7 @@ from citymind.api.routers import (
     incidents,
     investigations,
     observability,
+    workspace,
 )
 
 
@@ -23,3 +24,4 @@ api_router.include_router(anomalies.router)
 api_router.include_router(incidents.router)
 api_router.include_router(investigations.router)
 api_router.include_router(observability.router)
+api_router.include_router(workspace.router)

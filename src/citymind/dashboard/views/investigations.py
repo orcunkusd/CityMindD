@@ -1,8 +1,8 @@
 """Investigation intelligence and evidence explorer."""
 
-import pandas as pd
 import streamlit as st
 
+from citymind.dashboard.controls import command
 from citymind.dashboard.api_client import DashboardAPIError
 from citymind.dashboard.ui import empty_state
 
@@ -23,6 +23,33 @@ def render(client):
         "environmental decisions."
     )
 
+    from citymind.dashboard.views.observability import timeline
+    timeline(client)
+    with st.expander("LangGraph · Workflow and stop conditions"):
+        st.code("Coordinator → Monitoring → Investigation\n"
+                "                             ↓\n"
+                "                Bounded evidence collection ↺\n"
+                "                   ↙                    ↘\n"
+                "        Insufficient evidence      Decision / historical\n"
+                "             Safe stop                  ↓\n"
+                "                                    Local memory")
+        st.caption("Offline graph structure. Repeated readings and modeled weather cannot independently confirm a source.")
+    if client.synthetic:
+        st.caption("Scenario snapshot. Freshness is relative to the simulated clock. No live graph execution.")
+    if not client.synthetic:
+        samples = client.measurements()["measurements"]
+        if samples:
+            choices = [(s["value"], s["measured_at"]) for s in samples]
+            target = st.session_state.get("selected_" + client.city)
+            choice = st.selectbox("PM2.5 input · µg/m³ and observation time", choices,
+                                  index=choices.index(target) if target in choices else 0)
+            body = dict(zip(("value", "measured_at"), choice))
+            profile = st.selectbox("Execution profile", ["offline", "mcp", "groq"])
+            if profile != "offline":
+                st.warning("Advisory only. Requires separate server authorization. Groq may send data externally.")
+            command(client, profile, "Run " + profile + " investigation", body)
+        else:
+            st.caption("Import an approved PM2.5 sample to enable investigation submission.")
     try:
         result = client.investigations(limit=50)
 
@@ -49,7 +76,7 @@ def render(client):
 
     columns[2].metric(
         "Access mode",
-        "Viewer",
+        "Demo" if client.synthetic else "Viewer",
     )
 
     st.caption(
@@ -65,7 +92,7 @@ def render(client):
         )
 
         st.info(
-            "Read-only workspace. "
+            "Viewer mode. "
             "Live actions are disabled."
         )
 
@@ -274,7 +301,7 @@ def render(client):
 
         st.write("LLM execution: Disabled for this record")
         st.write("Live alert created: No")
-        st.write("Workspace access: Read-only")
+        st.write("External execution requires separate authorization")
 
         if record["data_status"] == "stale":
 

@@ -12,20 +12,9 @@ from citymind.dashboard.api_client import (
     DashboardAPIError,
 )
 
-from citymind.dashboard.views import (
-    overview,
-    air_quality,
-    anomalies,
-    incidents,
-    investigations,
-    observability,
-    multi_city,
-)
-
 from citymind.dashboard.ui import (
     apply_theme,
     brand,
-    footer,
 )
 
 st.set_page_config(
@@ -59,96 +48,30 @@ if not is_authorized(st.context.headers):
 
 apply_theme()
 
-client = CityMindAPIClient(config)
+from citymind.dashboard.workspace import render
 
-with st.sidebar:
+with CityMindAPIClient(config) as client:
+    with st.sidebar:
 
-    brand()
+        brand()
 
-    try:
-        if client.health().get("status") != "healthy":
-            raise DashboardAPIError("Health check failed")
-
-
-    except DashboardAPIError:
-        st.error("Backend unavailable")
-        st.button("Retry connection")
-        st.stop()
-
-    try:
-        if client.readiness().get("status") != "ready":
-            raise DashboardAPIError("Readiness failed")
-        st.success("Backend connected · Ready")
-    except DashboardAPIError:
-        st.warning("Connected, but backend is not ready.")
-        st.button("Retry readiness")
-        st.stop()
-
-    st.caption("WORKSPACE")
-
-    if "workspace_page" not in st.session_state:
-        st.session_state.workspace_page = "Overview"
-
-    navigation = {
-        "Overview": "▦  Overview",
-        "Air Quality": "◉  Air Quality",
-        "Anomalies": "◇  Anomalies",
-        "Incidents": "▤  Incidents",
-        "Investigations": "◎  AI Investigations",
-        "Observability": "◈  Observability",
-        "Multi-City": "◎  Multi-City",
-    }
-
-    def select_page(name):
-        st.session_state.workspace_page = name
-
-    for name, label in navigation.items():
-
-        st.button(
-            label,
-            on_click=select_page,
-            args=(name,),
-            key=f"nav_{name}",
-            type=(
-                "primary"
-                if st.session_state.workspace_page == name
-                else "secondary"
-            ),
-            width="stretch",
-        )
-
-    page = st.session_state.workspace_page
-
-    st.divider()
-
-    st.caption("MONITORING REGION")
-    st.markdown("**İzmir, Türkiye**")
-    st.caption("Read-only workspace")
-
-    st.button(
-        "↻ Refresh data",
-        width="stretch",
-    )
-
-    st.caption("CITYMIND · Development Preview")
+        try:
+            if client.health().get("status") != "healthy":
+                raise DashboardAPIError("Health check failed")
 
 
-pages = {
-    "Overview": overview.render,
-    "Air Quality": air_quality.render,
-    "Anomalies": anomalies.render,
-    "Incidents": incidents.render,
-    "Investigations": investigations.render,
-    "Observability": observability.render,
-    "Multi-City": multi_city.render,
-}
+        except DashboardAPIError:
+            st.error("Backend unavailable")
+            st.button("Retry connection")
+            st.stop()
 
-with st.spinner("Loading workspace…"):
-    try:
-        pages[page](client)
-    except DashboardAPIError as error:
-        st.error(str(error))
-    except (ValueError, KeyError, TypeError, IndexError):
-        st.error("Unexpected backend data. Refresh or check the API.")
+        try:
+            if client.readiness().get("status") != "ready":
+                raise DashboardAPIError("Readiness failed")
+            st.success("Backend connected · Ready")
+        except DashboardAPIError:
+            st.warning("Connected, but backend is not ready.")
+            st.button("Retry readiness")
+            st.stop()
 
-footer()
+    render(client)

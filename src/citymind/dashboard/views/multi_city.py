@@ -24,6 +24,19 @@ def render(client=None):
         "by this workspace."
     )
 
+    if client is not None and client.synthetic:
+        from citymind.dashboard.scenario import CENTRES, FACTORS, Scenario
+        from citymind.dashboard.views.overview import geography
+        cities = st.multiselect("Compare synthetic cities", list(CENTRES), default=list(CENTRES))
+        if cities:
+            geography(cities)
+            st.dataframe([dict(city=c, stations=2, pollutants=len(FACTORS),
+                               latest=Scenario(c).series()[0]["measured_at"],
+                               incidents=len(Scenario(c).incidents()["incidents"]),
+                               investigations=len(Scenario(c).investigations()["investigations"]))
+                          for c in cities], hide_index=True)
+        render_demo()
+        return
     catalog = city_catalog()
 
     for column, city in zip(st.columns(3), catalog):

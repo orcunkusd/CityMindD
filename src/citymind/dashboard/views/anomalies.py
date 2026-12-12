@@ -1,5 +1,6 @@
 """Detected anomaly visualization."""
 
+import pandas as pd
 import streamlit as st
 
 from citymind.dashboard.api_client import DashboardAPIError
@@ -43,10 +44,22 @@ def render(client):
         ["All", "high", "review"],
     )
 
+    samples = client.measurements()["measurements"]
+    st.caption("Fixed prototype baseline · Review above 15, high above 35 µg/m³ · Latest 100 samples")
+    if not samples:
+        st.warning("No observations to classify.")
+        return
+    frame = pd.DataFrame(samples)
+    frame["measured_at"] = pd.to_datetime(frame.measured_at, utc=True, format="ISO8601")
+    frame["review"] = 15
+    frame["high"] = 35
+    st.line_chart(frame, x="measured_at", y=["value", "review", "high"], height=230)
     if not records:
-        st.info("No anomalies in the available cache.")
+        st.info("No anomalies detected in these observations.")
         return
 
+    st.bar_chart(pd.DataFrame({"Count": [high, review]}, index=["High", "Review"]), height=150)
+    st.caption("Counts cover returned flags. Select a reading for investigation.")
     for item in records:
 
         analysis = item.get("analysis", {})
@@ -78,7 +91,12 @@ def render(client):
                 "No",
             )
 
+            st.caption(f"{measurement['source']} · {measurement.get('station', measurement.get('station_id'))}")
             st.json(analysis)
+            if st.button("Open investigation", key="investigate_" + measurement["measured_at"]):
+                st.session_state["selected_" + client.city] = (measurement["value"], measurement["measured_at"])
+                st.session_state.workspace_page = "Investigations"
+                st.rerun()
 
     st.caption(
         "CITYMIND prototype thresholds are not "

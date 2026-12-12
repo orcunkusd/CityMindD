@@ -100,9 +100,13 @@ class APISecurityMiddleware:
             bucket = None
             limit = None
 
-            if path.rstrip("/") == "/api/v1/investigations":
+            if path.rstrip("/") == "/api/v1/investigations" or path.startswith("/api/v1/workspace/advisory/"):
                 bucket = "investigation"
                 limit = 5
+
+            elif path.startswith("/api/v1/workspace/"):
+                bucket = "workspace"
+                limit = 10
 
             elif path.rstrip("/") == "/api/v1/anomalies/analyze":
                 bucket = "analysis"

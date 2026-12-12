@@ -1,6 +1,10 @@
 """Bounded local OpenAQ measurement reader."""
 
 import json
+from datetime import timezone
+from heapq import nlargest
+import os
+import stat
 
 from pathlib import Path
 
@@ -22,13 +26,23 @@ def list_measurements(
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("Invalid measurement limit")
 
-    if not directory.is_dir():
+    if directory == RAW_DIRECTORY:
+        from citymind.api.services.archive import history
+        return history(limit)
+    return read_cache(limit, directory)
+
+
+def read_cache(limit, directory=RAW_DIRECTORY):
+    if directory.is_symlink() or not directory.is_dir():
         return []
 
-    files = sorted(
-        directory.glob("openaq_pm25_*.json"),
-        reverse=True,
-    )[:MAX_FILES]
+    candidates = []
+    for index, path in enumerate(directory.iterdir()):
+        if index >= 5000:
+            raise ValueError("Cache directory limit exceeded")
+        if path.match("openaq_pm25_*.json"):
+            candidates.append(path)
+    files = nlargest(MAX_FILES, candidates)
 
     records = {}
 
@@ -37,7 +51,9 @@ def list_measurements(
             if path.is_symlink() or not path.is_file():
                 continue
 
-            with path.open("rb") as stream:
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                    continue
                 content = stream.read(MAX_FILE_BYTES + 1)
 
             if len(content) > MAX_FILE_BYTES:
@@ -69,6 +85,11 @@ def list_measurements(
 
             for item in results[:MAX_RECORDS_PER_FILE]:
                 try:
+                    param = item.get("parameter", {})
+                    if (not isinstance(param, dict) or param.get("name", "pm25") != "pm25"
+                            or param.get("units", "µg/m³") != "µg/m³"
+                            or not isinstance(item["period"]["datetimeTo"]["utc"], str)):
+                        continue
                     measurement = StoredMeasurement(
                         value=item["value"],
                         measured_at=item["period"][
@@ -76,6 +97,9 @@ def list_measurements(
                         ]["utc"],
                     )
 
+                    utc = measurement.measured_at.astimezone(timezone.utc)
+                    if not 1900 <= utc.year <= 2200:
+                        continue
                     key = (
                         measurement.measured_at,
                         measurement.value,
@@ -83,10 +107,10 @@ def list_measurements(
 
                     records[key] = measurement
 
-                except (KeyError, TypeError, ValueError):
+                except (OverflowError, AttributeError, KeyError, TypeError, ValueError):
                     continue
 
-        except (OSError, ValueError, TypeError):
+        except (OSError, RecursionError, ValueError, TypeError):
             continue
 
     return sorted(

@@ -22,7 +22,7 @@ def check():
     with tempfile.TemporaryDirectory() as work:
         Path(work, "data").mkdir()
         env = dict(PATH=os.environ["PATH"], HOME=work, PYTHONPATH=str(root / "src"),
-                   CITYMIND_API_VIEWER_KEY=viewer, CITYMIND_API_OPERATOR_KEY=operator, CITYMIND_API_INVESTIGATIONS_ENABLED="true",
+                   CITYMIND_API_VIEWER_KEY=viewer, CITYMIND_API_OPERATOR_KEY=operator, CITYMIND_API_INVESTIGATIONS_ENABLED="true", CITYMIND_API_ADVISORY_PROFILE="mcp",
                    PYTHON_DOTENV_DISABLED="1", OPENBLAS_NUM_THREADS="1")
         api = subprocess.Popen([sys.executable, "-B", "-m", "uvicorn", "citymind.main:app",
                                 "--host", "127.0.0.1", "--port", "8000"], cwd=work, env=env)
@@ -37,9 +37,26 @@ def check():
                         time.sleep(.1)
                 else:
                     raise RuntimeError("API startup failed")
+                app = AppTest.from_file(str(root / "src/citymind/dashboard/app.py"), default_timeout=20).run()
+                assert not app.button
+                app.text_input[0].set_value("wrong").run()
+                assert not app.button
+                app.text_input[0].set_value(password).run()
+                for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
+                    app.button(key="nav_" + page).click().run()
+                    print("Empty", page, [e.value for e in app.error])
+                    assert not app.exception and not app.error
+                    assert app.session_state.workspace_page == page
                 url = "/api/v1/investigations"
                 assert client.get(url).status_code == 401
                 body = dict(value=95.0, measured_at=datetime.now(timezone.utc).isoformat())
+                raw = Path(work, "data/raw")
+                raw.mkdir(exist_ok=True)
+                (raw / "weather_integration.json").write_text(json.dumps({
+                    "source": "Open-Meteo", "location": "Izmir, Turkiye", "data_type": "modeled_weather",
+                    "retrieved_at": body["measured_at"], "validated_data": {
+                        "time": body["measured_at"], "temperature_2m": 14.0, "relative_humidity_2m": 63.,
+                        "wind_speed_10m": 8.0}}))
                 assert client.post(url, headers={"X-API-Key": viewer}, json=body).status_code == 403
                 response = client.post(url, headers={"X-API-Key": operator}, json=body)
                 response.raise_for_status()
@@ -47,7 +64,9 @@ def check():
                 print(result["result"].get("decision"), result["history_status"])
                 assert result["result"]["decision"] == "insufficient_evidence"
                 assert result["history_status"] == "saved"
-                assert client.get(url, headers={"X-API-Key": viewer}).json()["investigations"]
+                saved = client.get(url, headers={"X-API-Key": viewer}).json()["investigations"][0]
+                assert saved["evidence"][0]["source"] == "Open-Meteo"
+                assert "independent_measurement" in saved["remaining_gaps"]
             raw = Path(work, "data/raw")
             raw.mkdir(exist_ok=True)
             samples = [{"value": value, "period": {"datetimeTo": {"utc": stamp}}}
@@ -56,11 +75,29 @@ def check():
                 "station_id": 2946, "sensor_id": 2078778, "source": "OpenAQ", "unit": "µg/m³",
                 "pollutant": "pm25", "data": {"results": samples},
             }))
-            app = AppTest.from_file(str(root / "src/citymind/dashboard/app.py"), default_timeout=20).run()
-            assert not app.button
-            app.text_input[0].set_value("wrong").run()
-            assert not app.button
-            app.text_input[0].set_value(password).run()
+            from citymind.memory.database import initialize_database, save_incident
+            db = Path(work, "data/citymind_incidents.db")
+            initialize_database(db)
+            identifier = save_incident(95., "2020-01-01T11:00:00Z", "stale", "high",
+                                       "historical_analysis_only", db)
+            with httpx.Client(base_url="http://127.0.0.1:8000/api/v1/workspace/", trust_env=False,
+                              headers={"X-API-Key": operator}, timeout=35) as api_client:
+                for route in ["refresh", f"reviews/{identifier}/reviewed", "advisory/mcp"]:
+                    assert api_client.post(route, headers={"X-API-Key": viewer}, json=body).status_code == 403
+                assert api_client.post("refresh").json()["inserted"] == 2
+                assert api_client.post("refresh").json()["inserted"] == 0
+                prefix = f"reviews/{identifier}/"
+                assert api_client.post(prefix+"acknowledged").status_code == 409
+                assert api_client.post(prefix+"reviewed").is_success
+                assert len(api_client.post(prefix+"acknowledged").json()["events"]) == 2
+                assert api_client.post("advisory/groq", json=body).status_code == 403
+                mcp = api_client.post("advisory/mcp", json=body)
+                assert mcp.is_success, mcp.status_code
+                print("MCP", mcp.json())
+                assert mcp.json()["monitoring_status"] == "measurement_received"
+                assert api_client.get("traces").json()["events"]
+                assert api_client.get("requests").json()["requests"]
+            (raw / "openaq_pm25_fixture.json").unlink()
             for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
                 app.button(key="nav_" + page).click().run()
                 print(page, [e.value for e in app.error])
@@ -70,6 +107,10 @@ def check():
                     assert any("24 hours" in message.value for message in app.warning)
                 if page == "Air Quality":
                     assert len(app.dataframe[0].value) == 2
+                    next(f for f in app.text_input if f.label == "Operator API key").set_value(operator)
+                    next(f for f in app.checkbox if f.label.startswith("I authorize")).check()
+                    next(f for f in app.button if f.label.startswith("Import approved")).click().run()
+                    assert not app.exception and not app.error and app.json
             api.terminate()
             api.wait(timeout=10)
             app.run()
