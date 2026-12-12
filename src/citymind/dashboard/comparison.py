@@ -10,6 +10,14 @@ def align(frame, hours):
             or set(frame.unit) != {"µg/m³"} or frame.pollutant.nunique() != 1
             or frame.source.nunique() != 1 or frame.duplicated(["city", "measured_at"]).any()):
         raise ValueError("Incompatible series")
+    from math import isfinite
+    if (frame.measured_at.isna().any() or str(frame.measured_at.dt.tz) != "UTC"
+            or not frame.measured_at.dt.floor("h").equals(frame.measured_at)
+            or not frame.value.map(lambda n: type(n) in (float, int) and isfinite(n) and n >= 0).all()
+            or frame[["city", "pollutant", "source"]].isna().any().any()
+            or ("station" in frame and (frame.station.isna().any()
+                or frame.groupby("city").station.nunique().max() != 1))):
+        raise ValueError("Non-comparable hourly values")
     end = frame.measured_at.max()
     grid = pd.date_range(end=end, periods=hours * 2, freq="h")
     table = frame.pivot(index="measured_at", columns="city", values="value").reindex(grid)
@@ -45,7 +53,8 @@ def render(rows, demo):
         return
     selected = []
     cities = list(frame.city.unique())
-    for name, card in zip(cities, st.columns(len(cities))):
+    selector = st.expander("Station selection")
+    for name, card in zip(cities, selector.columns(len(cities))):
         options = list(frame[frame.city == name].station.unique())
         key = "station_" + name
         previous = st.session_state.get(key)
@@ -70,6 +79,10 @@ def render(rows, demo):
         st.warning("No common hours. No comparative trend available.")
     else:
         st.line_chart(current, x_label="Hour ending (UTC)", y_label="µg/m³", height=265)
+        shared = current.dropna()
+        if len(cities) > 1:
+            st.caption("Mean concentration during the same observed hours · µg/m³ · No population ranking")
+            st.dataframe(shared.agg(["mean", "min", "max"]).round(2), width="stretch")
     with st.expander("Hourly values and gaps"):
         st.dataframe(current.iloc[::-1], height=300)
     st.subheader("Station locations")

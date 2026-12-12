@@ -34,10 +34,37 @@ def review_queue(client):
                        f" · Model {humanize(execution['model_status'])} · {execution['retries']} retries")
             with st.expander("Execution counters"):
                 st.dataframe([execution], hide_index=True)
+            if execution.get("model"):
+                st.caption(f"Groq · {execution['model']} · Reported tokens {execution.get('reported_tokens', 'unknown')}")
+        if assessment := run.get("assessment"):
+            cards = st.columns(3)
+            cards[0].metric("Evidence rounds", assessment["rounds"])
+            cards[1].metric("Missing hours", f"{assessment['missing_hours']} / {assessment['hours']}")
+            cards[2].metric("Window change", f"{assessment['change']:+.2f}" if "change" in assessment else "—")
+            st.caption(f"{humanize(assessment['verification'])} · {humanize(assessment['trend'])} · "
+                       "Change in µg/m³ from first to last reading. Independent confirmation missing. Cause unknown.")
+            if assessment["observations"]:
+                with st.expander("OpenAQ evidence · Station 2946 · Sensor 2078778"):
+                    st.caption("Hourly PM2.5 in µg/m³ · UTC period end · Acquisition time · Source SHA-256 digests")
+                    st.dataframe(assessment["observations"], hide_index=True)
+            if assessment["previous_runs"]:
+                st.caption("Earlier advisory IDs in this window · " + ", ".join(
+                    f"#{i}" + (" reviewed" if i in assessment["reviewed_runs"] else " pending")
+                    for i in assessment["previous_runs"]))
+        with st.expander("Agent stages, tools and guardrail decisions"):
+            telemetry = client.advisory_metrics()
+            stages = [row for row in telemetry["stages"] if row["trace"] == run["trace"]]
+            checks = [row for row in telemetry["policy"]["events"] if row["trace"] == run["trace"]]
+            if stages:
+                st.dataframe(stages, hide_index=True)
+            if checks:
+                st.dataframe(checks, hide_index=True)
+            if not (stages or checks):
+                st.caption("Process timeline expired. The saved receipt is still available.")
         if run["references"]:
             st.dataframe(run["references"], hide_index=True)
         else:
-            st.caption("No corroborating reference. Assessment limited to the input sample.")
+            st.caption("No additional document or incident reference.")
         st.code(f"Workflow {run['trace']}\nHTTP {run['request']}")
         events = client.reviews(key, advisory=True)
         st.caption("Human review · " + (events[-1]["stage"].title() if events else "Pending"))
@@ -59,13 +86,14 @@ def render(client):
     st.title("Investigation Intelligence")
 
     st.caption(
-        "Understand the evidence behind "
-        "environmental decisions."
+        "Objective · Verify a PM2.5 reading, examine its history and identify missing evidence."
     )
 
     from citymind.dashboard.views.observability import timeline
     timeline(client)
     with st.expander("LangGraph · Workflow and stop conditions"):
+        st.caption("Local MCP checks measurement quality. The supervisor retrieves up to 24 hourly observations "
+                   "in two rounds. Missing hours block a trend. A single station cannot establish cause.")
         st.code("Coordinator → Monitoring → Investigation\n"
                 "                             ↓\n"
                 "                Bounded evidence collection ↺\n"
@@ -75,9 +103,10 @@ def render(client):
                 "                                    Local memory")
         st.caption("Offline graph structure. Repeated readings and modeled weather cannot independently confirm a source.")
     if client.synthetic:
-        st.caption("Scenario snapshot. Freshness is relative to the simulated clock. No live graph execution.")
+        st.caption("Simulated scenario · No model calls or live graph execution. Freshness uses the scenario clock.")
     if not client.synthetic:
         review_queue(client)
+        st.caption("Available profiles · " + (" · ".join(client.profiles) or "Viewer only"))
         samples = client.measurements()["measurements"]
         if client.config.api_url != "http://127.0.0.1:8000" or not client.profiles:
             st.info("Viewer only. Investigation submission is disabled in this workspace.")

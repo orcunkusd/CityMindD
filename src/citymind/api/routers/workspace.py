@@ -42,8 +42,9 @@ def archive_history(kind: Literal["measurements", "advisories", "cities"] = "mea
                     profiles.append("groq")
             return {"runs": advisories.summaries(), "profiles": profiles}
         diagnostics = {}
-        from citymind.ingestion.snapshot import status
+        from citymind.ingestion.snapshot import status, worker_status
         diagnostics["snapshot"] = status()
+        diagnostics["worker"] = worker_status()
         return {"measurements": history(3000, diagnostics), "cache": diagnostics}
     except (ValueError, OverflowError, sqlite3.Error, OSError):
         raise HTTPException(503, "Archive unavailable or conflicting") from None

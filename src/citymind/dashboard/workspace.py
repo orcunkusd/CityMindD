@@ -51,7 +51,7 @@ def render(client=None):
             client = Scenario(city, st.session_state.get("selected_" + city))
         else:
             st.caption("İzmir · PM2.5")
-            st.caption("Local archive · Live polling off")
+            st.caption("Local archive · No live connection")
             st.button("↻ Reload workspace", width="stretch")
     if demo:
         st.warning("SYNTHETIC DEMO · " + client.city + " · January 2026 UTC · No operational access")
@@ -78,4 +78,4 @@ def render(client=None):
 
     from datetime import UTC, datetime
     st.caption("View refreshed " + datetime.now(UTC).strftime("%d %b %Y · %H:%M:%S UTC"))
-    footer()
+    footer("AI Investigations" if page == "Investigations" else page)

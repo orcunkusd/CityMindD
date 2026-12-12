@@ -19,6 +19,8 @@ def render(client):
         if run := info.get("snapshot"):
             st.caption(f"Last successful v3 snapshot {run['refreshed']} · {run['accepted']} validated · "
                        f"{run['inserted']} new · {run['pages']} pages · Hourly PM2.5")
+        if worker := info.get("worker"):
+            st.caption(f"Last worker attempt {worker['attempted']} · {worker['outcome'].replace('_', ' ')}")
         st.caption("OpenAQ · Station 2946 / Sensor 2078778 · Local files only · Remote health unknown")
         if info["files"] != info["usable_files"] or info["validated"] != info["examined"]:
             st.warning("Some cached files or readings failed validation. Inspect local provider diagnostics.")
@@ -27,6 +29,7 @@ def render(client):
         with st.expander("Local provider diagnostics"):
             st.json(info)
     if frame.empty:
+        st.metric("Readings in view", 0)
         st.info("No readings in this window. Check the date or import an approved local archive.")
         return
     latest_row = frame.iloc[0]

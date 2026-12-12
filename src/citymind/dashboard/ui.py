@@ -82,8 +82,8 @@ def apply_theme():
     }
 
     .cm-brand-subtitle {
-        font-size: 0.875rem;
-        letter-spacing: 0.045em;
+        font-size: 0.79rem;
+        letter-spacing: 0.04em;
         color: #94A3B8;
         margin-bottom: 0.55rem;
     }
@@ -144,6 +144,56 @@ def apply_theme():
         color: #5EEAD4;
     }
 
+    /* Streamlit scopes most typography and calculates column widths at runtime. */
+    [data-testid="stMain"] .block-container {padding-top: 3.6rem; padding-bottom: 2rem;}
+    [data-testid="stMain"] h1 {font-size: clamp(1.45rem, 2.25vw, 2rem); padding-block: .2rem;}
+    [data-testid="stMain"] h2 {font-size: 1.4rem; padding-block: .45rem;}
+    [data-testid="stMain"] h3 {font-size: 1.12rem; padding-block: .4rem;}
+    [data-testid="stMain"] [data-testid="stVerticalBlock"] {gap: .68rem;}
+    [data-testid="stMain"] [data-testid="stMetric"] {
+        border-radius: 10px; border-top: 2px solid #287F82; min-height: 84px;
+        padding: .68rem .85rem;
+    }
+    [data-testid="stMain"] [data-testid="stMetricValue"] {color: #F1F5F9;}
+    [data-testid="stMain"] [data-testid="stAlertContainer"] {padding: .6rem .85rem;}
+    [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding: .12rem .2rem .7rem;}
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .36rem;}
+    [data-testid="stSidebar"] button[kind] {justify-content: flex-start; padding-inline: .85rem;}
+    [data-testid="stSidebar"] button[kind] p {font-size: .95rem; letter-spacing: .01em;}
+    [data-testid="stSidebar"] hr {margin: .5rem 0;}
+    [data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] p,
+    [data-testid="stCaptionContainer"] p, [data-testid="stCaptionContainer"],
+    [data-testid="stCaptionContainer"] *, [data-testid="stCaption"] p {
+        color: #BACBDE !important; font-size: .9rem !important;
+    }
+    [data-testid="stSidebar"] button[kind] > div {width: 100%; text-align: left;}
+    [data-testid="stMain"] p {line-height: 1.45;}
+    [data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {font-size: .94rem;}
+    [data-testid="stMain"] [data-testid="stCaptionContainer"],
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {opacity: 1;}
+    [data-testid="stMain"] [data-testid="stMetricValue"] p {
+        font-size: clamp(1.3rem, 1.8vw, 1.7rem) !important; line-height: 1.35;
+    }
+    [data-baseweb="tag"], [data-baseweb="tag"] * {color: #080F1C !important;}
+    [data-baseweb="tag"] {background-color: #5EEAD4 !important;}
+    body :is(button, input, [tabindex], a):focus-visible {
+        outline: 3px solid #5EEAD4 !important; outline-offset: 2px !important;
+    }
+    @media (max-width: 760px) {
+        [data-testid="stMain"] [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem;
+        }
+        [data-testid="stMain"] [data-testid="stColumn"] {width: 100%; min-width: 0;}
+        [data-testid="stMain"] [data-testid="stMetric"] {padding: .55rem;}
+        [data-testid="stMain"] [data-testid="stMetricValue"] {font-size: 1.25rem;}
+        [data-testid="stMain"] [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"]) {
+            flex-wrap: wrap; gap: .5rem;
+        }
+        [data-testid="stMain"] [data-testid="stColumn"]:has([data-testid="stSelectbox"]) {
+            flex: 1 1 9rem !important;
+        }
+    }
 </style>
     """, unsafe_allow_html=True)
 
@@ -154,7 +204,7 @@ def brand():
         CITY<span>MIND</span>
     </div>
     <div class="cm-brand-subtitle">
-        URBAN INTELLIGENCE PLATFORM
+        ENVIRONMENTAL INTELLIGENCE
     </div>
     """, unsafe_allow_html=True)
 
@@ -172,10 +222,11 @@ def empty_state(title, description):
     </div>
     """, unsafe_allow_html=True)
 
-def footer():
+def footer(view=""):
+    view = escape(view, quote=True)
 
-    st.markdown("""
-    <div class="cm-footer">
+    st.markdown(f"""
+    <div class="cm-footer" data-view="{view}">
         CITYMIND Intelligence Platform
         &nbsp; · &nbsp; Development Preview
         &nbsp; · &nbsp; Evidence-driven by design

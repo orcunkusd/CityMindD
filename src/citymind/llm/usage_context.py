@@ -7,6 +7,8 @@ from citymind.llm.usage import TokenUsage
 from citymind.llm.pricing import estimate_cost_usd
 
 
+advisory_usage = ContextVar("advisory_usage", default=None)
+
 _active_usage = ContextVar(
     "citymind_llm_usage",
     default=None,
@@ -33,6 +35,10 @@ def record_generation_usage(
 ) -> None:
     """Record approved numeric usage without text payloads."""
 
+    receipt = advisory_usage.get()
+    if receipt is not None and provider == "groq" and len(receipt) < 5:
+        receipt.append((model if model == "openai/gpt-oss-120b" else None,
+                        usage.total_tokens if type(usage) is TokenUsage else None))
     metadata = _active_usage.get()
 
     if metadata is None:

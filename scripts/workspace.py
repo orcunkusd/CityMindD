@@ -19,7 +19,7 @@ def private_environment():
                 OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", STREAMLIT_BROWSER_GATHER_USAGE_STATS="false")
 
 
-def start(folder):
+def start(folder, local_ai=None):
     """Supervise only this invocation's local, provider-disabled children."""
     import httpx
 
@@ -46,6 +46,15 @@ def start(folder):
                 child_env = dict(env)
                 if name == "api":
                     child_env["CITYMIND_API_ADVISORY_PROFILE"] = "mcp"
+                    if local_ai:
+                        assets = local_ai.resolve(strict=True)
+                        if assets.stat().st_uid != os.getuid() or assets.stat().st_mode & 0o077:
+                            raise SystemExit("Local AI directory must be private")
+                        child_env.update(CITYMIND_E5_DIR=str(assets / "e5"),
+                                         CITYMIND_CURATED_INDEX=str(assets / "curated"),
+                                         CITYMIND_TEXT_RAIL="nemo", DO_NOT_TRACK="1",
+                                         CITYMIND_PYRIT_RECEIPT=str(assets / "pyrit.json"),
+                                         NEMO_GUARDRAILS_NO_USAGE_STATS="1")
                     pin = "CITYMIND_APPROVED_CITY_ARCHIVE_SHA256"
                     if os.environ.get(pin):
                         child_env[pin] = os.environ[pin]
@@ -85,6 +94,7 @@ def start(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["start", "init", "api", "dashboard", "demo", "investigate", "ingest", "doctor"])
+    parser.add_argument("--local-ai", type=Path, help="Private directory containing e5 and curated")
     parser.add_argument("--value", type=float)
     parser.add_argument("--measured-at")
     parser.add_argument("--cycles", type=int, choices=range(1, 25), default=1)
@@ -101,7 +111,7 @@ def main():
     folder = Path.home() / ".citymind-local"
     keys = ("CITYMIND_API_VIEWER_KEY", "CITYMIND_API_OPERATOR_KEY", "CITYMIND_WORKSPACE_PASSWORD")
     if args.command == "start":
-        return start(folder)
+        return start(folder, args.local_ai)
     if args.command == "doctor":
         import shutil
         from importlib.util import find_spec
@@ -169,6 +179,17 @@ def main():
         return
     if args.command == "api":
         os.environ["CITYMIND_API_INVESTIGATIONS_ENABLED"] = "true"
+        if os.getenv("CITYMIND_E5_DIR"):
+            sys.path.insert(0, str(ROOT / "src"))
+            from citymind.agents.assessment import knowledge, embedding_provider
+            from citymind.knowledge.indexer import index_knowledge_base
+            from citymind.agents import rails
+            rails.enforce("input", "Measurement review")
+            index = Path(os.environ["CITYMIND_CURATED_INDEX"])
+            if not index.exists():
+                index_knowledge_base(embedding_provider(os.environ["CITYMIND_E5_DIR"]), index)
+            knowledge("stale")
+            print("Local E5, curated retrieval and guardrail startup probe passed", flush=True)
         Path("data").mkdir(exist_ok=True)
         cmd = ["uvicorn", "citymind.main:app", "--host", "127.0.0.1", "--port", "8000"]
     else:

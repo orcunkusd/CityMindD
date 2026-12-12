@@ -68,7 +68,13 @@ def render(client):
         if recent:
             frame = pd.DataFrame(recent)
             frame["timestamp"] = pd.to_datetime(frame.timestamp, unit="s", utc=True)
-            st.caption(f"Latest {len(frame)} requests (512 retained) · P95 {frame.duration_ms.quantile(.95):.0f} ms")
+            cards = st.columns(4)
+            cards[0].metric("Requests", len(frame))
+            cards[1].metric("Success", f"{frame.outcome.eq('success').mean():.1%}")
+            cards[2].metric("Errors", int(frame.status.ge(400).sum()))
+            cards[3].metric("P95 · ms", f"{frame.duration_ms.quantile(.95):.0f}")
+            st.caption(f"Last 512 retained · Median {frame.duration_ms.median():.0f} ms · "
+                       f"P99 {frame.duration_ms.quantile(.99):.0f} ms")
             st.line_chart(frame, x="timestamp", y="duration_ms", height=180,
                           x_label="Request completed (UTC)", y_label="Duration (ms)")
             with st.expander("HTTP outcomes and request IDs"):
@@ -112,10 +118,10 @@ def render(client):
     )
 
     execution_tab, performance_tab, evaluation_tab, audit_tab = st.tabs([
-        "Execution Analytics",
+        "Activity",
         "Performance",
         "Evaluation",
-        "Safety & Audit",
+        "Audit",
     ])
 
     with execution_tab:
@@ -575,7 +581,16 @@ def security(metrics):
     if policy["nemo_requested"]:
         st.caption("NeMo requested · Check individual detector outcomes below")
     else:
-        st.caption("External scanners off · No PyRIT result loaded")
+        st.caption("Native guardrails only")
+    st.caption(f"Process CPU time {metrics['process_cpu_seconds']:.2f} s · "
+               + ("Local E5 retrieval configured" if metrics["local_retrieval"] else "Local MCP document retrieval off"))
+    if report := metrics.get("pyrit"):
+        total = report["TP"] + report["FN"]
+        benign = report["TN"] + report["FP"]
+        st.caption(f"PyRIT 1.2.1 · Isolated synthetic evaluation · {report['FN']}/{total} policy misses · "
+                   f"{report['FP']}/{benign} false positives · Saved result for this policy")
+    else:
+        st.caption("No matching isolated PyRIT result available")
     cards = st.columns(4)
     cards[0].metric("Policy checks", len(events))
     cards[1].metric("Denied checks", sum(e["decision"] == "blocked" for e in events))

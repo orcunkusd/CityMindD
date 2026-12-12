@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from citymind.observability.advisory import stage
+from citymind.agents.assessment import Assessment
 from citymind.api.schemas import PM25Measurement
 from citymind.api.services.archive import DB, connection, history
 from citymind.bounded_json import decode
@@ -26,6 +27,8 @@ class Reference(BaseModel):
 
 class Execution(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    reported_tokens: int | None = Field(default=None, ge=0)
+    model: Literal["openai/gpt-oss-120b"] | None = None
     duration_ms: int = Field(ge=0)
     tool_status: Literal["validated", "skipped", "completed", "unavailable", "not_run"]
     model_status: Literal["completed", "unavailable", "not_run"]
@@ -52,6 +55,16 @@ class Advisory(BaseModel):
     review_required: Literal[True] = True
     external_action: Literal[False] = False
     execution: Execution | None = None
+    assessment: Assessment | None = None
+
+    @model_validator(mode="after")
+    def bind_measurement(self):
+        if self.assessment and self.assessment.observations:
+            current = self.assessment.observations[0]
+            if (self.origin == "operator" or current.value != self.sample.value
+                    or current.observed != self.sample.measured_at):
+                raise ValueError("Unbound evidence")
+        return self
 
 
 def related(sample, freshness, severity):
@@ -63,6 +76,7 @@ def related(sample, freshness, severity):
     from citymind.memory.vector_store import search_similar_incidents
 
     refs = []
+    seen = set()
     for hit in search_similar_incidents(sample.value, freshness, severity, 3, directory):
         ensure_active()
         meta = hit["metadata"]
@@ -70,7 +84,8 @@ def related(sample, freshness, severity):
         if type(key) is not int or not 1 <= key < 2**63 or hit["vector_id"] != f"incident-{key}":
             continue
         row = get_incident(key, os.getenv("CITYMIND_DB_PATH", "data/citymind_incidents.db"))
-        if row and all(meta.get(k) == row[k] for k in ("measurement_value", "severity", "decision", "data_status")):
+        if row and key not in seen and all(meta.get(k) == row[k] for k in ("measurement_value", "severity", "decision", "data_status")):
+            seen.add(key)
             refs.append(Reference(document_id=hit["vector_id"], source_type="incident", historical=True,
                                   source_reference=f"/api/v1/incidents/{key}", distance=hit["distance"]))
     return refs
@@ -90,6 +105,8 @@ def provenance(sample):
 
 def record(profile, sample, result, request, origin):
     ensure_active()
+    if os.getenv("CITYMIND_OFFLINE_DEMO") == "1":
+        raise PermissionError("Demo cannot write advisory history")
     fresh, severity = result["freshness"], result["severity"]
     refs = list(result["retrieved_references"])
     outcome, advice = "insufficient_evidence", "request_additional_data"
@@ -108,7 +125,7 @@ def record(profile, sample, result, request, origin):
         summary = Advisory(trace=result["correlation_id"], request=request, recorded=datetime.now(timezone.utc),
                            profile=profile, sample=sample, origin=origin, freshness=fresh, severity=severity,
                            outcome=outcome, recommendation=advice, references=refs,
-                           execution=result.get("execution"))
+                           execution=result.get("execution"), assessment=result.get("assessment"))
     payload = summary.model_dump_json(exclude_none=True).encode()
     decode(payload)
     with connection(True) as db:

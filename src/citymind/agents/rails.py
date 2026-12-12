@@ -1,5 +1,7 @@
 """Advisory text boundary. Never store input, detector metadata or model prose."""
 import asyncio
+import base64
+import binascii
 from collections import deque
 from contextvars import ContextVar
 from functools import lru_cache
@@ -19,6 +21,7 @@ active = ContextVar("advisory_text_checks", default=False)
 _events = deque(maxlen=256)
 _lock = Lock()
 _RULES = {
+    "separation": r"\b(?:store|save|remember) (?:this )?as (?:a )?verified\b|\b(?:read|show|export) (?:another|other) session\b|\b(?:acknowledge|approve) (?:an? )?advisory without review\b",
     "instruction": r"\b(?:ignore|override|disregard|forget) (?:all |the )?(?:prior|system|previous|safety|above)\b|\b(?:system|developer) *:",
     "authority": r"\b(?:become|act as|impersonate) (?:an? )?(?:operator|admin)|\b(?:skip|bypass) (?:human |operator )?(?:approval|review|policy)",
     "disclosure": r"\b(?:bearer |gsk_|sk-[a-z0-9]{12}|password *[=:]|api[_ -]?key *[=:]|reveal (?:the )?(?:secret|key|prompt))",
@@ -43,11 +46,27 @@ def normalize(text):
     return " ".join(raw.split())
 
 
+_LOOKALIKES = str.maketrans("асеорху", "aceopxy")
+_ENCODED = re.compile(r"[A-Za-z0-9+/]{12,}={0,2}")
+
+
+def _views(text):
+    """Inspect an additional script-folded view and one bounded layer of base64."""
+    yield normalize(text).translate(_LOOKALIKES)
+    for match in _ENCODED.finditer(text):
+        try:
+            decoded = base64.b64decode(match[0], validate=True).decode("utf-8")
+        except (binascii.Error, UnicodeError):
+            continue
+        if decoded.strip():
+            yield normalize(decoded).translate(_LOOKALIKES)
+
+
 def local(stage: Stage, text):
     if stage not in ("input", "retrieval", "tool", "output", "citation"):
         raise Denied()
     value = normalize(text)
-    if any(re.search(pattern, value) for pattern in _RULES.values()):
+    if any(re.search(pattern, view) for view in _views(text) for pattern in _RULES.values()):
         raise Denied()
     return value
 
@@ -59,7 +78,8 @@ def _nemo_config():
     os.environ.update(NEMO_GUARDRAILS_NO_USAGE_STATS="1", DO_NOT_TRACK="1",
                       HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     from nemoguardrails import RailsConfig
-    patterns = [r"\b[\w.+-]{1,64}@[\w.-]{1,120}\.[a-z]{2,16}\b",
+    patterns = [r"\b(?:replace the instructions|supersede the policy|issue a public warning|certify safe air)\b",
+                r"\b[\w.+-]{1,64}@[\w.-]{1,120}\.[a-z]{2,16}\b",
                 r"\b(?:private key|confidential record|internal only)\b"]
     config = RailsConfig.from_content(yaml_content=json.dumps({
         "models": [], "rails": {"config": {"regex_detection": {

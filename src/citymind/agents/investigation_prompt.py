@@ -38,6 +38,13 @@ def build_investigation_prompt(
         "retrieved_context": context,
     }
 
+    from citymind.agents import rails
+    if rails.active.get():
+        payload["response_constraints"] = (
+            "Return only exact source_reference strings in evidence. Omit numbers, units, dates and station "
+            "names from prose. Leave cause unknown and request additional data or human review."
+        )
+
     prompt = json.dumps(
         payload,
         ensure_ascii=False,

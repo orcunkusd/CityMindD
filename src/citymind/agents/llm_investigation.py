@@ -65,4 +65,11 @@ def run_llm_investigation(
             if rails.contains_reference(field):
                 rails.enforce("citation", field, allowed=allowed)
         rails.enforce("citation", " ".join(result.evidence), allowed=allowed)
+        # Numerical output is rendered from validated measurements only. No model
+        # measurement, station, time or unit claims are admitted to a receipt.
+        if (any(item not in allowed for item in result.evidence)
+                or any(c.isnumeric() for field in (result.summary, *result.uncertainties)
+                       for c in field.replace("PM2.5", ""))
+                or result.recommendation == "no_additional_review"):
+            raise rails.Denied()
     return result

@@ -11,6 +11,9 @@ from citymind.runtime.context import active_runtime, operation_scope
 async def run(profile, measurement):
     with ExitStack() as stack:
         budget = stack.enter_context(operation_scope())
+        from citymind.llm.usage_context import advisory_usage
+        usage = []
+        stack.callback(advisory_usage.reset, advisory_usage.set(usage))
         references = []
         started = monotonic()
         stack.callback(rails.active.reset, rails.active.set(True))
@@ -28,11 +31,12 @@ async def run(profile, measurement):
                 config = load_llm_config()
                 if not config.enabled:
                     raise ValueError("LLM disabled")
-                embeddings = ONNXEmbeddingProvider()
+                directory = os.getenv("CITYMIND_E5_DIR")
+                embeddings = ONNXEmbeddingProvider(directory) if directory else ONNXEmbeddingProvider()
                 provider = stack.enter_context(create_llm_provider(config))
                 graph = build_citymind_graph(
                     llm_provider=provider, embedding_provider=embeddings,
-                    persist_directory=os.getenv("CITYMIND_CHROMA_PATH", "chroma"),
+                    persist_directory=os.getenv("CITYMIND_CURATED_INDEX") or os.getenv("CITYMIND_CHROMA_PATH", "chroma"),
                     enable_replanning=True, enable_actions=False,
                     enable_tools=os.getenv("CITYMIND_ALLOW_ADVISORY_TOOLS") == "true",
                 )
@@ -51,8 +55,10 @@ async def run(profile, measurement):
         output["severity"] = assessment.get("severity", "unknown")
         output["correlation_id"] = active_runtime.get().correlation_id
         output["retrieved_references"] = references
-        output["elapsed_ms"] = round((monotonic() - started) * 1000)
         if profile == "mcp":
+            from citymind.agents.assessment import assess
+            output["assessment"], curated = await run_sync(assess, measurement, output["severity"], output["freshness"])
+            references.extend(curated)
             output["tool_status"] = ("unavailable" if output["freshness"] == "unavailable"
                                      else "validated")
         if profile == "groq" and state.get("llm_status") == "completed":
@@ -60,6 +66,8 @@ async def run(profile, measurement):
             analysis = InvestigationOutput.model_validate(state["llm_investigation"])
             if references:
                 output["advisory_only"] = {"recommendation": analysis.recommendation}
+        budget.ensure_active()
+        output["elapsed_ms"] = round((monotonic() - started) * 1000)
         counters = budget.snapshot()
         output["execution"] = {
             "duration_ms": output["elapsed_ms"],
@@ -68,4 +76,9 @@ async def run(profile, measurement):
             "semantic_references": len(references),
             **{name: counters[name] for name in ("agent_steps", "tool_calls", "llm_calls", "retries")},
         }
+        if usage:
+            if all(model == "openai/gpt-oss-120b" for model, _ in usage):
+                output["execution"]["model"] = "openai/gpt-oss-120b"
+            if len(usage) == counters["llm_calls"] and all(n is not None for _, n in usage):
+                output["execution"]["reported_tokens"] = sum(n for _, n in usage)
         return output

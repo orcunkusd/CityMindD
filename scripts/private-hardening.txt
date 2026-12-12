@@ -11,6 +11,14 @@ tests/hardening/test_api_runtime_hardening.py::test_complete_body_is_replayed_wi
 tests/hardening/test_api_runtime_hardening.py::test_readiness_probes_configured_incident_db_without_initializing
 tests/hardening/test_api_runtime_hardening.py::test_readiness_requires_incident_schema
 tests/hardening/test_api_runtime_hardening.py::test_request_body_timeout_does_not_call_application
+tests/hardening/test_assessment.py::test_bad_provenance
+tests/hardening/test_assessment.py::test_bounded_transform_checks
+tests/hardening/test_assessment.py::test_comparison_rejects_mixed_stations_and_offsets
+tests/hardening/test_assessment.py::test_demo_cannot_read_or_store
+tests/hardening/test_assessment.py::test_gap_and_unmatched_origin
+tests/hardening/test_assessment.py::test_hourly_breaker
+tests/hardening/test_assessment.py::test_reject_stale_pyrit_receipt
+tests/hardening/test_assessment.py::test_two_rounds_and_recovery
 tests/hardening/test_build_evidence_inputs.py::test_docker_blob_redirect_drops_authorization
 tests/hardening/test_build_evidence_inputs.py::test_docker_blob_redirect_rejects_unapproved_origin[file:///tmp/archive]
 tests/hardening/test_build_evidence_inputs.py::test_docker_blob_redirect_rejects_unapproved_origin[http://production.cloudfront.docker.com/blob]

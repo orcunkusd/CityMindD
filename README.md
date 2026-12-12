@@ -9,6 +9,10 @@ This branch adds expiring viewer sessions, shared filters, a bounded opt-in Open
 - [AI security and evaluation](docs/AI_SECURITY.md)
 - [Dependency findings, deployment and incident response](docs/PRODUCTION_SUCCESSOR.md)
 
+## Private local AI
+
+See [local AI startup, recovery and replay](docs/PRIVATE_LOCAL_AI.md) for the opt-in E5, NeMo and MCP profile. PyRIT is confined to a separate evaluation environment. Operational data requires independent source approval.
+
 ## Start the private application
 
 Use a trusted checkout and approved local data only. The launcher needs Python 3.12 and the existing shared virtual environment. No downloads or provider tokens are required. On an empty checkout start with the following commands.

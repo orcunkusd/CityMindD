@@ -38,12 +38,12 @@ def _station(payload, approval, start, end):
     station, = payload["results"]
     coords = station["coordinates"]
     lat, lon = coords["latitude"], coords["longitude"]
-    if (station["id"] != 2946 or station["country"]["code"] != "TR"
+    if (type(station["id"]) is not int or station["id"] != 2946 or station["country"]["code"] != "TR"
             or station["timezone"] != "Europe/Istanbul" or station["isMobile"] is not False
             or type(station["provider"]["id"]) is not int or station["provider"]["id"] != approval.provider
             or not 38.2 <= lat <= 38.65 or not 26.85 <= lon <= 27.45):
         raise ValueError("Unverified location")
-    sensor, = [s for s in station["sensors"] if s["id"] == 2078778]
+    sensor, = [s for s in station["sensors"] if type(s["id"]) is int and s["id"] == 2078778]
     _parameter(sensor)
     if not any(type(item["id"]) is int and item["id"] == approval.license_id
                and date.fromisoformat(item["dateFrom"]) <= start.date()
@@ -59,7 +59,7 @@ def _reading(item, start, end):
     stop = parse_utc_datetime(period["datetimeTo"]["utc"])
     begin = parse_utc_datetime(period["datetimeFrom"]["utc"])
     if (period["interval"] != "01:00:00" or stop - begin != timedelta(hours=1)
-            or not start <= stop <= end or item.get("coordinates") is not None
+            or stop.minute or stop.second or stop.microsecond or not start <= stop <= end or item.get("coordinates") is not None
             or item.get("flagInfo", {}).get("hasFlags", False) is not False
             or item["coverage"]["percentComplete"] != 100):
         raise ValueError("Invalid coverage or period")
@@ -99,7 +99,7 @@ def collect(approval, get, now):
         meta, batch = payload["meta"], payload["results"]
         found = meta["found"]
         if (type(found) is not int or not 0 <= found <= 200 or total not in (None, found)
-                or type(meta["page"]) is not int or meta["page"] != page or meta["limit"] != 50
+                or type(meta["page"]) is not int or meta["page"] != page or type(meta["limit"]) is not int or meta["limit"] != 50
                 or type(batch) is not list or len(batch) != min(50, found - len(rows))):
             raise ValueError("Incomplete pagination")
         total = found
@@ -145,6 +145,41 @@ def collect(approval, get, now):
     return dict(accepted=len(rows), inserted=inserted, pages=page)
 
 
+def worker_status():
+    """Last persisted attempt only. Never infer provider availability between requests."""
+    if not archive.DB.exists():
+        return {}
+    with archive.connection() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='snapshot_worker'").fetchone():
+            return {}
+        row = db.execute("SELECT attempted, outcome FROM snapshot_worker WHERE id=1").fetchone()
+        if not row or row[1] not in ("started", "committed", "stopped_on_error"):
+            return {}
+        return dict(attempted=parse_utc_datetime(row[0]).isoformat(), outcome=row[1])
+
+
+def _mark(when, outcome):
+    with archive.connection(True) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS snapshot_worker(id INTEGER PRIMARY KEY, attempted TEXT, outcome TEXT)")
+        db.execute("INSERT OR REPLACE INTO snapshot_worker VALUES(1,?,?)", (when.isoformat(), outcome))
+
+
+def refresh_once(approval, get, now):
+    last = worker_status()
+    if last:
+        elapsed = (now - parse_utc_datetime(last["attempted"])).total_seconds()
+        if elapsed < 3600:
+            raise PermissionError("Hourly refresh interval has not elapsed")
+    _mark(now, "started")
+    try:
+        result = collect(approval, get, now)
+    except Exception:
+        _mark(now, "stopped_on_error")
+        raise
+    _mark(now, "committed")
+    return result
+
+
 def run():
     env = os.environ
     if (env.get("CITYMIND_OPENAQ_PROFILE") != "approved-free-izmir-hourly"
@@ -155,7 +190,12 @@ def run():
         raise PermissionError("Missing or invalid provider credential")
     approval = Approval(int(env["CITYMIND_OPENAQ_PROVIDER"]), int(env["CITYMIND_OPENAQ_LICENSE"]),
                         int(env.get("CITYMIND_OPENAQ_HOURS", "24")), int(env.get("CITYMIND_OPENAQ_CYCLES", "1")))
-    with SecureHTTPClient("openaq", timeout=12) as client:
+    import fcntl
+    # Serialize worker invocations without taking an SQLite write lock across HTTP.
+    with archive.connection(True):
+        pass
+    with archive.DB.open("rb") as lock, SecureHTTPClient("openaq", timeout=12) as client:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         def get(path, window):
             return client.get("https://api.openaq.org" + path, params=window,
                               headers={"X-API-Key": key}).content
@@ -163,7 +203,7 @@ def run():
         for cycle in range(approval.cycles):
             if cycle:
                 sleep(3600)
-            print(collect(approval, get, datetime.now(UTC)))
+            print(refresh_once(approval, get, datetime.now(UTC)))
 
 
 if __name__ == "__main__":

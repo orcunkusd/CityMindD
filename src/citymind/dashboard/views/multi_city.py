@@ -19,11 +19,6 @@ def render(client=None):
         "İzmir, Barcelona and Vienna · Provider catalog · No live polling"
     )
 
-    st.warning(
-        "Live provider access is not authorized "
-        "by this workspace."
-    )
-
     if client is not None and client.synthetic:
         from citymind.dashboard.scenario import CENTRES, FACTORS, Scenario
         from citymind.dashboard.comparison import render as compare
@@ -36,6 +31,11 @@ def render(client=None):
             st.info("Choose at least one city to compare station histories.")
         render_demo()
         return
+    st.warning(
+        "Live provider access is not authorized "
+        "by this workspace."
+    )
+
     if client is not None:
         from citymind.dashboard.comparison import render as compare
         compare(client.city_archive(), False)
