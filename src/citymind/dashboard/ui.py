@@ -16,16 +16,28 @@ def apply_theme():
     [data-testid="stColumn"] {min-width: 0;}
     [data-testid="stDataFrame"], [data-testid="stVegaLiteChart"] {max-width: 100%;}
     [data-testid="stMetricDelta"] {font-variant-numeric: tabular-nums;}
-    [data-testid="stSidebar"] button {min-height: 2.6rem;}
+    [data-testid="stSidebar"] button {min-height: 2.45rem;}
     [data-testid="stForm"] {border-color: #36506A;}
-    button:focus-visible {outline: 3px solid #5EEAD4;}
+        :focus-visible {outline: 3px solid #5EEAD4; outline-offset: 3px;}
+    [data-testid="stCaptionContainer"] p, label p {font-size: .9rem; color: #BACBDE; line-height: 1.5;}
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap: .45rem;}
+    [data-testid="stSidebar"] .stButton button {justify-content: flex-start; padding-inline: 1rem;}
+    h1 {font-size: clamp(1.65rem, 3vw, 2.3rem); line-height: 1.18;}
+    h2 {font-size: clamp(1.4rem, 2.2vw, 1.75rem);}
+    h3 {font-size: 1.18rem;}
+    [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+    [data-testid="stMetric"] {height:100%;}
+    @media (max-width: 1000px) {
+        [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
+        [data-testid="stColumn"] {flex: 1 1 12rem;}
+    }
     @media (max-width: 760px) {
         .block-container {padding-inline: 1rem;}
-        [data-testid="stColumn"] {min-width: min(100%, 14rem);}
+        [data-testid="stColumn"] {min-width: min(100%, 9rem);}
     }
     .block-container {
         max-width: 1440px;
-        padding-top: 3.5rem; padding-inline: clamp(1rem, 3vw, 3rem);
+        padding-top: 4rem; padding-inline: clamp(1rem, 3vw, 3rem);
         padding-bottom: 3rem;
     }
 
@@ -34,9 +46,7 @@ def apply_theme():
         border-right: 1px solid #223247;
     }
 
-    [data-testid="stSidebarNav"] {
-        display: none;
-    }
+
 
     h1, h2, h3 {
         letter-spacing: -0.035em;
@@ -71,10 +81,10 @@ def apply_theme():
     }
 
     .cm-brand-subtitle {
-        font-size: 0.68rem;
-        letter-spacing: 0.13em;
+        font-size: 0.875rem;
+        letter-spacing: 0.045em;
         color: #94A3B8;
-        margin-bottom: 1.4rem;
+        margin-bottom: 0.55rem;
     }
 
     .cm-empty {
@@ -115,7 +125,7 @@ def apply_theme():
         padding-top: 1rem;
         margin-top: 2rem;
         color: #94A3B8;
-        font-size: 0.75rem;
+        font-size: 0.875rem;
     }
 
     [data-testid="stVerticalBlock"] {gap: 0.8rem;}

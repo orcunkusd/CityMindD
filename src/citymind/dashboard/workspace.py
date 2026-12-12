@@ -10,7 +10,7 @@ from citymind.dashboard.views import (
 def render(client=None):
     demo = client is None
     with st.sidebar:
-        st.caption("WORKSPACE")
+
 
         if "workspace_page" not in st.session_state:
             st.session_state.workspace_page = "Overview"
@@ -73,7 +73,11 @@ def render(client=None):
             pages[page](client)
         except DashboardAPIError as error:
             st.error(str(error))
+            return
         except (ValueError, KeyError, TypeError, IndexError):
             st.error("Unexpected backend data. Refresh or check the API.")
+            return
 
+    from datetime import UTC, datetime
+    st.caption("View refreshed " + datetime.now(UTC).strftime("%d %b %Y · %H:%M:%S UTC"))
     footer()

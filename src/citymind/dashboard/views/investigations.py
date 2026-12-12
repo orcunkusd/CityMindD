@@ -134,9 +134,13 @@ def render(client):
         for item in records
     }
 
+    linked = st.session_state.pop("linked_" + client.city, None)
+    if linked and linked not in lookup:
+        st.info("Linked record outside the latest investigation window.")
     selected = st.selectbox(
         "Select investigation",
         list(lookup),
+        index=list(lookup).index(linked) if linked in lookup else 0,
         format_func=lambda key: (
             f"{key[:8].upper()} | "
             f"{lookup[key]['measurement_value']:.1f} µg/m³ | "

@@ -91,3 +91,19 @@ def demo_gate_errors(address: str) -> list[str]:
     if address not in {"127.0.0.1", "::1", "localhost"}:
         errors.append("Bind the demonstration to loopback only.")
     return errors
+
+
+def session_proof(address, password, now):
+    """Server-only proof bound to this configured credential and listener."""
+    if not local_login_allowed(address, password):
+        return None
+    return now, now, hmac.digest(password.encode("ascii"), address.encode(), "sha256")
+
+
+def valid_session(proof, address, now):
+    if not proof:
+        return False
+    started, last, signature = proof
+    expected = session_proof(address, os.getenv("CITYMIND_WORKSPACE_PASSWORD", ""), now)
+    return bool(expected and started <= last <= now and now - started < 3600
+                and now - last < 900 and hmac.compare_digest(signature, expected[2]))

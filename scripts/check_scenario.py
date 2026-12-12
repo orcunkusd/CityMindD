@@ -18,6 +18,8 @@ def check():
             assert len(app.dataframe[0].value) == 48
             next(box for box in app.selectbox if box.label == "Pollutant").select("CO").run()
             assert set(app.dataframe[0].value.pollutant) == {"CO"}
+            app.button(key="nav_Overview").click().run()
+            assert set(app.dataframe[0].value.pollutant) == {"CO"}
 
 
     next(box for box in app.selectbox if box.label == "Compare pollutant").select("NO2").run()

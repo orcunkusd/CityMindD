@@ -155,6 +155,10 @@ def render(client):
         if related:
             with st.expander("Linked investigations and evidence"):
                 st.json(related)
+                if st.button("Inspect linked investigation"):
+                    st.session_state["linked_" + client.city] = related[0]["investigation_id"]
+                    st.session_state.workspace_page = "Investigations"
+                    st.rerun()
 
     except DashboardAPIError as exc:
         st.error(str(exc))

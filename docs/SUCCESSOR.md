@@ -1,0 +1,20 @@
+# Successor engineering ledger
+
+Starting point is the clean local RC 9febd8673e30bd1a620a4e120c1d85b248d5e1a0, tree d555a877b720d9946508e938d3fa07f612ec1f8c. Branch successor/p07-p11. GitHub returned private true but HTTP 404 for the expected backup and no matching branch in the list. Retain the local checkout. No push. Historical P04–06 results apply to the RC only.
+
+| Scope | Gap and acceptance test |
+|---|---|
+| Dashboard | Clear password after login, invalidate on logout, rotation and timeout, exercise seven destinations in both modes and measure real browser layouts |
+| P07 | Check station membership and time semantics before atomic import, replay, conflict and pagination tests. No network by default |
+| P08 | Exercise graph gates on safe and invalid inputs, evidence and outputs, preserve MCP authorization, report actual model and scanner availability |
+| P09 | Accept comparable observations only and report gaps, test spatial and temporal bounds. No implied municipal activation |
+| P10 | Attribute measured events by scope, test bounded redaction and trace links |
+| P11 | Preserve sixteen gates, verify inventories, backup and regression, disposition each advisory with source evidence |
+
+## Dashboard
+
+Local access uses a server session with a 15 minute idle and one hour absolute limit, checked before each full run. Viewer access never persists an operator role. The shared credential cannot identify a person. Azure login and logout belong to the trusted proxy. Controls persist within a session for compatible views. Classification and investigations remain PM2.5 only.
+
+Browser rubric out of 100, target 90. Score each item only with corresponding evidence. Ten viewport pairs across two applications (five sizes each), 20 points for no clipping or page overflow, 15 for navigation and keyboard focus, 15 for type and contrast, 15 for visible title and primary metrics, 10 for labeled charts and data alternatives, 10 for usable filters and tables, 5 for session and empty states, 10 for Owner assessment of composition and brand. No score inferred from AppTest.
+
+Focused checks passed in /tmp/successor.mlMyUU43. Restored a missing pandas import and targeted Sign out by label after two failed checks. Added assertions for credential clearing, logout and pollutant continuity. Browser pixels still unverified.

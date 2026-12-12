@@ -11,7 +11,7 @@ def render(client):
     st.title("Anomaly Monitoring")
 
     st.caption(
-        "Deterministic PM2.5 anomaly classification"
+        "PM2.5 · Primary station · Latest 100 observations · All dates"
     )
 
     try:
@@ -53,7 +53,10 @@ def render(client):
     frame["measured_at"] = pd.to_datetime(frame.measured_at, utc=True, format="ISO8601")
     frame["review"] = 15
     frame["high"] = 35
-    st.line_chart(frame, x="measured_at", y=["value", "review", "high"], height=230)
+    st.line_chart(frame, x="measured_at", y=["value", "review", "high"], height=230,
+                  x_label="Observation (UTC)", y_label="PM2.5 (µg/m³)")
+    with st.expander("Inspect readings and prototype thresholds"):
+        st.dataframe(frame, hide_index=True, height=270)
     if not records:
         st.info("No anomalies detected in these observations.")
         return

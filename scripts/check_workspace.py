@@ -42,6 +42,10 @@ def check():
                 app.text_input[0].set_value("wrong").run()
                 assert not app.button
                 app.text_input[0].set_value(password).run()
+                assert not app.text_input
+                next(b for b in app.button if b.label == "Sign out").click().run()
+                assert not app.button and not app.text_input[0].value
+                app.text_input[0].set_value(password).run()
                 for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
                     app.button(key="nav_" + page).click().run()
                     print("Empty", page, [e.value for e in app.error])
