@@ -68,7 +68,7 @@ with st.sidebar:
     try:
         if client.health().get("status") != "healthy":
             raise DashboardAPIError("Health check failed")
-        st.success("Backend connected")
+
 
     except DashboardAPIError:
         st.error("Backend unavailable")
@@ -78,7 +78,7 @@ with st.sidebar:
     try:
         if client.readiness().get("status") != "ready":
             raise DashboardAPIError("Readiness failed")
-        st.caption("Incident database ready")
+        st.success("Backend connected · Ready")
     except DashboardAPIError:
         st.warning("Connected, but backend is not ready.")
         st.button("Retry readiness")
@@ -99,10 +99,15 @@ with st.sidebar:
         "Multi-City": "◎  Multi-City",
     }
 
+    def select_page(name):
+        st.session_state.workspace_page = name
+
     for name, label in navigation.items():
 
-        if st.button(
+        st.button(
             label,
+            on_click=select_page,
+            args=(name,),
             key=f"nav_{name}",
             type=(
                 "primary"
@@ -110,9 +115,7 @@ with st.sidebar:
                 else "secondary"
             ),
             width="stretch",
-        ):
-            st.session_state.workspace_page = name
-            st.rerun()
+        )
 
     page = st.session_state.workspace_page
 

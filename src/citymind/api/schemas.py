@@ -12,7 +12,7 @@ class HealthResponse(BaseModel):
     )
 
     status: Literal["healthy"] = "healthy"
-    service: Literal["citymind"] = "citymind"
+    service: Literal["citymind-api"] = "citymind-api"
 
 
 class ReadinessResponse(BaseModel):

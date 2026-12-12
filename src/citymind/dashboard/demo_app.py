@@ -1,6 +1,6 @@
 """Explicit local-only synthetic administration demo."""
 
-import os
+from citymind.dashboard.auth import demo_gate_errors
 
 import streamlit as st
 
@@ -20,14 +20,12 @@ st.set_page_config(
     layout="wide",
 )
 
-if (
-    os.getenv("CITYMIND_OFFLINE_DEMO") != "1"
-    or os.getenv("CITYMIND_DASHBOARD_AUTH_MODE") != "local"
-    or st.get_option("server.address") not in {
-        "127.0.0.1", "::1", "localhost"
-    }
-):
+errors = demo_gate_errors(st.get_option("server.address"))
+if errors:
     st.error("Offline demonstration is disabled.")
+    for error in errors:
+        st.info(error)
+    st.code("python scripts/workspace.py demo")
     st.stop()
 
 apply_theme()

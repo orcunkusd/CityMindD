@@ -215,6 +215,7 @@ def _run_keyed(measurement, key):
     responses={
         400: {"description": "Invalid Idempotency-Key header"},
         409: {"description": "Idempotency conflict or investigation in progress"},
+        429: {"description": "Execution slot occupied or rate limit reached"},
         503: {"description": "Investigation, runtime or idempotency unavailable"},
     },
     openapi_extra={"parameters": [{

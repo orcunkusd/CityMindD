@@ -1,4 +1,5 @@
 from dotenv import load_dotenv
+from citymind.api.schemas import HealthResponse
 
 from citymind.api.correlation import CorrelatedFastAPI
 
@@ -20,7 +21,7 @@ def home():
     }
 
 
-@app.get("/health")
+@app.get("/health", response_model=HealthResponse)
 def health():
     return {
         "status": "healthy",

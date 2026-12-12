@@ -79,3 +79,15 @@ def local_login_allowed(address: str, password: str) -> bool:
         and expected not in (os.getenv("CITYMIND_API_VIEWER_KEY"), os.getenv("CITYMIND_API_OPERATOR_KEY"))
         and password.isascii() and hmac.compare_digest(expected, password)
     )
+
+
+def demo_gate_errors(address: str) -> list[str]:
+    """Explain configuration requirements without reflecting environment values."""
+    errors = []
+    if os.getenv("CITYMIND_OFFLINE_DEMO") != "1":
+        errors.append("Enable synthetic mode with the demo launcher.")
+    if os.getenv("CITYMIND_DASHBOARD_AUTH_MODE") != "local":
+        errors.append("The demonstration requires local authentication mode.")
+    if address not in {"127.0.0.1", "::1", "localhost"}:
+        errors.append("Bind the demonstration to loopback only.")
+    return errors
