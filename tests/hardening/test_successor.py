@@ -164,3 +164,30 @@ def test_pinned_city_archive(tmp_path, monkeypatch):
     monkeypatch.setenv("CITYMIND_OFFLINE_DEMO", "1")
     with pytest.raises(PermissionError):
         load()
+
+
+def test_stage_retention_and_redaction(tmp_path, monkeypatch):
+    from uuid import uuid4
+    import pytest
+    from citymind.observability.advisory import stage, summary
+    from citymind.observability.request import active_request_id
+    from citymind.runtime.context import operation_scope, active_runtime
+    monkeypatch.chdir(tmp_path)
+    token = active_request_id.set(str(uuid4()))
+    try:
+        with operation_scope():
+            with pytest.raises(ValueError):
+                with stage("untrusted"):
+                    pass
+            for _ in range(512):
+                with stage("store advisory"):
+                    pass
+            with pytest.raises(RuntimeError):
+                with stage("MCP quality"):
+                    raise RuntimeError("sensitive exception")
+            rows = summary()["stages"]
+            assert len(rows) == 512 and "sensitive" not in repr(rows)
+            assert rows[-1]["trace"] == active_runtime.get().correlation_id
+            assert rows[-1]["status"] == "failed"
+    finally:
+        active_request_id.reset(token)

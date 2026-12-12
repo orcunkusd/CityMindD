@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from citymind.observability.advisory import stage
 from citymind.agents import rails
 
 from citymind.agents.investigation_prompt import (
@@ -29,12 +30,13 @@ def run_llm_investigation(
     query = build_semantic_query(state)
 
     ensure_active()
-    context = retrieve_rag_context(
-        query=query,
-        provider=embedding_provider,
-        persist_directory=persist_directory,
-        db_path=db_path,
-    )
+    with stage("semantic retrieval"):
+        context = retrieve_rag_context(
+            query=query,
+            provider=embedding_provider,
+            persist_directory=persist_directory,
+            db_path=db_path,
+        )
 
     if rails.active.get():
         documents = json.loads(context)["documents"]
@@ -46,10 +48,11 @@ def run_llm_investigation(
     prompt = build_investigation_prompt(state, context)
 
     ensure_active()
-    result = generate_investigation_output(
-        provider=llm_provider,
-        prompt=prompt,
-    )
+    with stage("model and schema"):
+        result = generate_investigation_output(
+            provider=llm_provider,
+            prompt=prompt,
+        )
 
     validate_contextual_output(
         result,

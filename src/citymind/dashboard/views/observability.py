@@ -52,6 +52,8 @@ def render(client):
     evaluation = summary.get("evaluation", {})
     components = operational.get("components", {})
     usage = operational.get("llm_usage", {})
+    if not usage.get("usage_samples"):
+        usage = dict(usage, input_tokens=None, output_tokens=None, total_tokens=None)
     quality = operational.get("data_quality", {})
     reports = evaluation.get("reports", {})
     workflow = components.get("workflow", {})
@@ -67,9 +69,11 @@ def render(client):
             frame = pd.DataFrame(recent)
             frame["timestamp"] = pd.to_datetime(frame.timestamp, unit="s", utc=True)
             st.caption(f"Latest {len(frame)} requests (512 retained) · P95 {frame.duration_ms.quantile(.95):.0f} ms")
-            st.line_chart(frame, x="timestamp", y="duration_ms", height=180)
+            st.line_chart(frame, x="timestamp", y="duration_ms", height=180,
+                          x_label="Request completed (UTC)", y_label="Duration (ms)")
             with st.expander("HTTP outcomes and request IDs"):
                 st.dataframe(frame.iloc[::-1], hide_index=True)
+        security(client.advisory_metrics())
         st.subheader("Historical development telemetry")
         timeline(client)
         st.info("Includes synthetic and test activity. Blocked requests are separate from failures. "
@@ -558,3 +562,51 @@ def timeline(client):
         st.dataframe(frame, hide_index=True, width="stretch")
         if "provider" in frame:
             st.dataframe(frame.groupby(["provider", "outcome"]).size().rename("Events"))
+
+
+def security(metrics):
+    st.subheader("AI Security and Evaluation")
+    policy = metrics["policy"]
+    events = policy["events"]
+    stages = metrics["stages"]
+    st.caption("Current API process · Local advisory rules · 256 checks and 512 stages retained")
+    if not policy["configuration_valid"]:
+        st.error("Unsupported guardrail configuration. Advisory requests are denied.")
+    if policy["nemo_requested"]:
+        st.caption("NeMo requested · Check individual detector outcomes below")
+    else:
+        st.caption("External scanners off · No PyRIT result loaded")
+    cards = st.columns(4)
+    cards[0].metric("Policy checks", len(events))
+    cards[1].metric("Denied checks", sum(e["decision"] == "blocked" for e in events))
+    cards[2].metric("Rail unavailable", sum(e["decision"] == "unavailable" for e in events))
+    cards[3].metric("Peak RSS · MiB", f"{metrics['process_peak_kib']/1024:.1f}")
+    focus = st.session_state.get("focus_trace")
+    if focus:
+        st.code("Workflow " + focus)
+        events = [e for e in events if e["trace"] == focus]
+        stages = [e for e in stages if e["trace"] == focus]
+        if st.button("Show all workflows"):
+            st.session_state.pop("focus_trace")
+            st.rerun()
+    if not events and not stages:
+        st.info("No matching process events. Restart clears this view. Saved receipts remain in Investigations.")
+    if stages:
+        frame = pd.DataFrame(stages).sort_values("timestamp")
+        frame["timestamp"] = pd.to_datetime(frame.timestamp, unit="s", utc=True)
+        st.caption("Stage completion times · Nested durations overlap · Model stage includes schema parsing")
+        st.dataframe(frame, hide_index=True, height=245)
+        with st.expander("Stage latency distribution · milliseconds"):
+            st.dataframe(frame.groupby("stage").duration_ms.quantile([.50, .95, .99]).unstack())
+    if events:
+        frame = pd.DataFrame(events)
+        frame["timestamp"] = pd.to_datetime(frame.timestamp, unit="s", utc=True)
+        st.dataframe(frame.iloc[::-1], hide_index=True, height=215)
+    if metrics["last_snapshot"]:
+        st.caption("Last committed OpenAQ snapshot · Historical ingestion")
+        st.dataframe([metrics["last_snapshot"]], hide_index=True)
+    with st.expander("Synthetic security checks · Local rules only"):
+        evaluation = metrics["synthetic_evaluation"]
+        st.caption("Computed on this refresh. Includes policy tests for injection, authority, claims and citations.")
+        st.dataframe([evaluation["counts"]], hide_index=True)
+        st.dataframe(evaluation["results"], hide_index=True, height=285)

@@ -1,6 +1,7 @@
 """Explicitly gated advisory profiles shared by API and CLI."""
 import os
 from time import monotonic
+from citymind.observability.advisory import stage
 from citymind.agents import rails
 from contextlib import ExitStack
 
@@ -13,33 +14,35 @@ async def run(profile, measurement):
         references = []
         started = monotonic()
         stack.callback(rails.active.reset, rails.active.set(True))
-        if profile == "mcp":
-            from citymind.agents.mcp_graph import build_citymind_mcp_graph
-            graph = build_citymind_mcp_graph()
-        elif profile == "groq" and os.getenv("CITYMIND_ALLOW_LIVE_ADVISORY") == "true":
-            from citymind.llm.config import load_llm_config
-            from citymind.llm.factory import create_llm_provider
-            from citymind.embeddings.onnx_provider import ONNXEmbeddingProvider
-            from citymind.agents.graph import build_citymind_graph
-            from citymind.rag.context import reference_receipt
-            stack.callback(reference_receipt.reset, reference_receipt.set(references))
-            config = load_llm_config()
-            if not config.enabled:
-                raise ValueError("LLM disabled")
-            embeddings = ONNXEmbeddingProvider()
-            provider = stack.enter_context(create_llm_provider(config))
-            graph = build_citymind_graph(
-                llm_provider=provider, embedding_provider=embeddings,
-                persist_directory=os.getenv("CITYMIND_CHROMA_PATH", "chroma"),
-                enable_replanning=True, enable_actions=False,
-                enable_tools=os.getenv("CITYMIND_ALLOW_ADVISORY_TOOLS") == "true",
-            )
-        else:
-            raise ValueError("Profile not authorized")
+        with stage("assemble graph"):
+            if profile == "mcp":
+                from citymind.agents.mcp_graph import build_citymind_mcp_graph
+                graph = build_citymind_mcp_graph()
+            elif profile == "groq" and os.getenv("CITYMIND_ALLOW_LIVE_ADVISORY") == "true":
+                from citymind.llm.config import load_llm_config
+                from citymind.llm.factory import create_llm_provider
+                from citymind.embeddings.onnx_provider import ONNXEmbeddingProvider
+                from citymind.agents.graph import build_citymind_graph
+                from citymind.rag.context import reference_receipt
+                stack.callback(reference_receipt.reset, reference_receipt.set(references))
+                config = load_llm_config()
+                if not config.enabled:
+                    raise ValueError("LLM disabled")
+                embeddings = ONNXEmbeddingProvider()
+                provider = stack.enter_context(create_llm_provider(config))
+                graph = build_citymind_graph(
+                    llm_provider=provider, embedding_provider=embeddings,
+                    persist_directory=os.getenv("CITYMIND_CHROMA_PATH", "chroma"),
+                    enable_replanning=True, enable_actions=False,
+                    enable_tools=os.getenv("CITYMIND_ALLOW_ADVISORY_TOOLS") == "true",
+                )
+            else:
+                raise ValueError("Profile not authorized")
         from anyio.to_thread import run_sync
         await run_sync(rails.enforce, "input", measurement.model_dump_json())
         budget.ensure_active()
-        state = await graph.ainvoke({"measurement": measurement.to_core_measurement()})
+        with stage("graph execution"):
+            state = await graph.ainvoke({"measurement": measurement.to_core_measurement()})
         budget.ensure_active()
         output = {key: state.get(key) for key in ("monitoring_status", "decision", "investigation_status",
                                                   "investigation_stop_reason", "llm_status", "tool_status")}

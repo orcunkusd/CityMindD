@@ -6,6 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 
+from citymind.observability.advisory import stage
 from citymind.api.correlation import recent_http
 from citymind.api.routers.incidents import incident_detail
 from citymind.api.routers.investigations import _execution_slot
@@ -39,14 +40,21 @@ def archive_history(kind: Literal["measurements", "advisories", "cities"] = "mea
 
 
 @router.get("/requests")
-def requests():
+def requests(detail: Literal["http", "advisory"] = "http"):
+    if detail == "advisory":
+        from citymind.observability.advisory import summary
+        try:
+            return summary()
+        except (ValueError, sqlite3.Error, OSError):
+            raise HTTPException(503, "Advisory metrics unavailable") from None
     return {"requests": list(recent_http)}
 
 
 @router.post("/refresh", dependencies=operator)
 def refresh():
     try:
-        return ingest()
+        with stage("cache import"):
+            return ingest()
     except (ValueError, OverflowError, sqlite3.Error, OSError):
         raise HTTPException(409, "Archive import rejected") from None
 
@@ -89,11 +97,13 @@ async def advisory(profile: Literal["mcp", "groq"], measurement: PM25Measurement
         from anyio.to_thread import run_sync
         from citymind.runtime.context import operation_scope
         with operation_scope() as budget:
-            origin = await run_sync(advisories.provenance, measurement)
+            with stage("validate sample"):
+                origin = await run_sync(advisories.provenance, measurement)
             budget.ensure_active()
             result = await run(profile, measurement)
-            result["review"] = await run_sync(advisories.record, profile, measurement, result,
-                                              active_request_id.get(), origin)
+            with stage("store advisory"):
+                result["review"] = await run_sync(advisories.record, profile, measurement, result,
+                                                  active_request_id.get(), origin)
             return result
     except Exception:
         raise HTTPException(503, "Advisory unavailable") from None

@@ -216,6 +216,9 @@ class CityMindAPIClient:
                      source=row["source"], license="Unverified", unit=row["unit"],
                      value=row["value"], measured_at=row["measured_at"]) for row in rows]
 
+    def advisory_metrics(self):
+        return self._get("/api/v1/workspace/requests", {"detail": "advisory"})
+
     def requests(self):
         return self._get("/api/v1/workspace/requests")["requests"]
 

@@ -35,6 +35,11 @@ def review_queue(client):
             st.caption("No corroborating reference. Assessment limited to the input sample.")
         st.code(f"Workflow {run['trace']}\nHTTP {run['request']}")
         events = client.reviews(key, advisory=True)
+        st.caption("Human review · " + (events[-1]["stage"].title() if events else "Pending"))
+        if st.button("Inspect execution timeline"):
+            st.session_state["focus_trace"] = run["trace"]
+            st.session_state.workspace_page = "Observability"
+            st.rerun()
         if events:
             st.dataframe(events, hide_index=True)
         if len(events) < 2:

@@ -30,3 +30,9 @@ Focused run /tmp/successor.nWRqNqX9 passed after distinguishing incompatible det
 ## P09
 
 Multi-City now supports a pinned, permission-dependent local archive, station selection, a tile-free coordinate plot, geographic filtering, UTC gap reporting and prior-window comparison. It rejects mixed units, periods, pollutants and origins. Focused run /tmp/successor.UxyvLrgs passed including digest and geographic rejection. No actual city archive, station authentication or municipal activation established. Live city acceptance BLOCKED.
+
+## P10
+
+The authenticated requests endpoint can return advisory stage timings, guardrail outcomes, peak process RSS, historical snapshot counts and a fresh synthetic policy evaluation. The local MCP test verified HTTP and trace joins, a tool decision and the persistence stage in /tmp/successor.g4KJG48W. Dashboard drill-through uses only the workflow UUID. Stage buffers retain 512 entries, policy retains 256. Restart clears both. No prompts, exception strings or raw tool output. Completion indicates stage return, not proof of good data. Timings overlap. Usage without provider samples displays unavailable. Historical development audit remains separate.
+
+Keep local bounded metrics and existing OpenTelemetry instrumentation. Optional Langfuse stays disabled. A self-hosted backend would add database retention, resource and isolation obligations without resolving a current evidence gap. No external trace exporter or fee entitlement verified.

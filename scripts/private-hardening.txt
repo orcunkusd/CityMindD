@@ -155,6 +155,7 @@ tests/hardening/test_successor.py::test_pinned_city_archive
 tests/hardening/test_successor.py::test_retrieval_policy_precedes_inference
 tests/hardening/test_successor.py::test_session_invalidation
 tests/hardening/test_successor.py::test_snapshot_contract
+tests/hardening/test_successor.py::test_stage_retention_and_redaction
 tests/hardening/test_successor.py::test_synthetic_policy_and_redaction
 tests/hardening/test_successor_proposal.py::test_manifest_refuses_aliases[../a]
 tests/hardening/test_successor_proposal.py::test_manifest_refuses_aliases[./a]

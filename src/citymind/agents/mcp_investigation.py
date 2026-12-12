@@ -6,6 +6,7 @@ to the measurement being investigated.
 """
 
 import asyncio
+from citymind.observability.advisory import stage
 from citymind.runtime.context import get_active_budget
 from citymind.tools.executor import TOOL_TIMEOUT_SECONDS
 
@@ -79,10 +80,11 @@ async def mcp_investigation_node(
         timeout = budget.tool_timeout()
 
     try:
-        quality = await asyncio.wait_for(
-            call_citymind_mcp_tool("check_measurement_quality", arguments),
-            timeout=timeout,
-        )
+        with stage("MCP quality"):
+            quality = await asyncio.wait_for(
+                call_citymind_mcp_tool("check_measurement_quality", arguments),
+                timeout=timeout,
+            )
     except TimeoutError:
         if budget is not None:
             budget.ensure_active()

@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from citymind.observability.advisory import stage
 from citymind.api.schemas import PM25Measurement
 from citymind.api.services.archive import DB, connection, history
 from citymind.bounded_json import decode
@@ -80,7 +81,8 @@ def record(profile, sample, result, request, origin):
     refs = list(result["retrieved_references"])
     outcome, advice = "insufficient_evidence", "request_additional_data"
     if fresh in ("stale", "fresh") and severity in ("high", "normal", "review"):
-        refs.extend(related(sample, fresh, severity))
+        with stage("numeric retrieval"):
+            refs.extend(related(sample, fresh, severity))
         if fresh == "stale":
             outcome, advice = "historical_only", "request_human_review"
         elif severity != "normal":
@@ -89,9 +91,10 @@ def record(profile, sample, result, request, origin):
             outcome, advice = "continue_monitoring", "continue_monitoring"
     if profile == "groq" and (not result["retrieved_references"] or "advisory_only" not in result):
         outcome, advice = "insufficient_evidence", "request_additional_data"
-    summary = Advisory(trace=result["correlation_id"], request=request, recorded=datetime.now(timezone.utc),
-                       profile=profile, sample=sample, origin=origin, freshness=fresh, severity=severity,
-                       outcome=outcome, recommendation=advice, references=refs)
+    with stage("policy and recommendation"):
+        summary = Advisory(trace=result["correlation_id"], request=request, recorded=datetime.now(timezone.utc),
+                           profile=profile, sample=sample, origin=origin, freshness=fresh, severity=severity,
+                           outcome=outcome, recommendation=advice, references=refs)
     payload = summary.model_dump_json().encode()
     decode(payload)
     with connection(True) as db:

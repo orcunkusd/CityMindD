@@ -112,6 +112,11 @@ def check():
                 assert limited.status_code == 429 and limited.headers["Retry-After"] == "60"
                 assert api_client.get("traces").json()["events"]
                 assert api_client.get("requests").json()["requests"]
+                detail = api_client.get("requests?detail=advisory").json()
+                stages = [r for r in detail["stages"] if r["trace"] == receipt["trace"]]
+                assert {r["stage"] for r in stages} >= {"validate sample", "MCP quality", "store advisory"}
+                assert all(r["request"] == receipt["request"] for r in stages)
+                assert any(r["stage"] == "tool" for r in detail["policy"]["events"])
             (raw / "openaq_pm25_fixture.json").unlink()
             for page in ("Overview", "Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
                 app.button(key="nav_" + page).click().run()
