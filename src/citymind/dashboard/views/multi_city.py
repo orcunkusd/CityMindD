@@ -65,9 +65,18 @@ def render(client=None):
         width="stretch",
     )
 
+    from citymind.ingestion.provider_interface import ProviderId
+    from citymind.ingestion.provider_license import get_provider_license_policy
+    selected = st.selectbox("Provider assessment", [row["provider_id"] for row in catalog])
+    policy = get_provider_license_policy(ProviderId(selected))
+    st.write(policy.attribution.attribution_text)
+    st.caption(f"Documented license: {policy.license_identifier or 'Unverified'} · {policy.attribution.evidence_document}")
+    st.write("Pending checks")
+    for requirement in policy.unresolved_requirements:
+        st.caption("• " + requirement.replace("_", " ").capitalize())
     st.subheader("Security boundaries")
 
-    st.write("Real measurement ingestion: Disabled")
+    st.write("Live municipal ingestion: Disabled")
     st.write("Live alerts: Disabled")
     st.write("Public redistribution: Disabled")
     st.write("Automatic activation: Disabled")

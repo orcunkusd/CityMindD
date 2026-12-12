@@ -32,7 +32,9 @@ def list_measurements(
     return read_cache(limit, directory)
 
 
-def read_cache(limit, directory=RAW_DIRECTORY):
+def read_cache(limit, directory=RAW_DIRECTORY, diagnostics=None):
+    info = diagnostics if diagnostics is not None else {}
+    info.update(files=0, usable_files=0, examined=0, validated=0, unique=0, truncated=False)
     if directory.is_symlink() or not directory.is_dir():
         return []
 
@@ -44,6 +46,7 @@ def read_cache(limit, directory=RAW_DIRECTORY):
             candidates.append(path)
     files = nlargest(MAX_FILES, candidates)
 
+    info.update(files=len(files), truncated=len(candidates) > MAX_FILES)
     records = {}
 
     for path in files:
@@ -83,7 +86,10 @@ def read_cache(limit, directory=RAW_DIRECTORY):
             if not isinstance(results, list):
                 continue
 
+            info["usable_files"] += 1
+            info["truncated"] |= len(results) > MAX_RECORDS_PER_FILE
             for item in results[:MAX_RECORDS_PER_FILE]:
+                info["examined"] += 1
                 try:
                     param = item.get("parameter", {})
                     if (not isinstance(param, dict) or param.get("name", "pm25") != "pm25"
@@ -105,6 +111,7 @@ def read_cache(limit, directory=RAW_DIRECTORY):
                         measurement.value,
                     )
 
+                    info["validated"] += 1
                     records[key] = measurement
 
                 except (OverflowError, AttributeError, KeyError, TypeError, ValueError):
@@ -113,6 +120,7 @@ def read_cache(limit, directory=RAW_DIRECTORY):
         except (OSError, RecursionError, ValueError, TypeError):
             continue
 
+    info["unique"] = len(records)
     return sorted(
         records.values(),
         key=lambda item: item.measured_at,

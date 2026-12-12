@@ -46,7 +46,7 @@ def ingest():
         return dict(accepted=len(samples), inserted=db.total_changes)
 
 
-def history(limit):
+def history(limit, diagnostics=None):
     from citymind.api.services.measurements import read_cache
     rows = {}
     if DB.exists():
@@ -54,7 +54,7 @@ def history(limit):
             for stamp, value in db.execute("SELECT utc,value FROM pm25 ORDER BY utc DESC LIMIT ?", (limit,)):
                 sample = StoredMeasurement(measured_at=stamp, value=value)
                 rows[sample.measured_at] = sample
-    for sample in read_cache(3000):
+    for sample in read_cache(3000, diagnostics=diagnostics):
         if sample.measured_at in rows and rows[sample.measured_at].value != sample.value:
             raise ValueError("Conflicting observation")
         rows[sample.measured_at] = sample

@@ -16,6 +16,15 @@ def render(client):
     left, middle, right = st.columns(3)
     pollutant = left.selectbox("Pollutant", list(FACTORS) if client.synthetic else ["PM2.5"])
     rows = client.series(pollutant)
+    if not client.synthetic:
+        info = client.cache_status
+        st.caption("OpenAQ · Station 2946 / Sensor 2078778 · Local files only · Remote health unknown")
+        if info["files"] != info["usable_files"] or info["validated"] != info["examined"]:
+            st.warning("Some cached files or readings failed validation. Inspect local provider diagnostics.")
+        if info["truncated"]:
+            st.warning("Cache scan reached the file or record limit.")
+        with st.expander("Local provider diagnostics"):
+            st.json(info)
     if not rows:
         st.warning("No measurements. Check the authorized local archive and OpenAQ sensor 2078778.")
         return
@@ -28,7 +37,7 @@ def render(client):
     latest = frame.measured_at.max()
     day = st.date_input("Through date (UTC)", latest.date(), min_value=frame.measured_at.min().date(),
                         max_value=latest.date())
-    end = min(latest, pd.Timestamp(day, tz="UTC") + pd.Timedelta(days=1) - pd.Timedelta(seconds=1))
+    end = min(latest, pd.Timestamp(day, tz="UTC") + pd.Timedelta(days=1) - pd.Timedelta(nanoseconds=1))
     frame = frame[frame.measured_at <= end]
     if window != "All available":
         frame = frame[frame.measured_at > end - pd.Timedelta(window)]
@@ -39,6 +48,15 @@ def render(client):
     st.line_chart(frame, x="measured_at", y="value", color="station", height=310)
     st.dataframe(frame.sort_values("measured_at", ascending=False), hide_index=True, width="stretch")
     st.subheader("Station comparison")
+    st.caption("Descriptive statistics over available samples. Gaps can bias means.")
+    if client.synthetic:
+        hourly = frame[frame.measured_at > end - pd.Timedelta(hours=24)]
+        for site, samples in hourly.groupby("station"):
+            expected = pd.date_range(end.floor("h"), periods=24, freq="-1h")
+            if len(samples) == 24 and set(samples.measured_at) == set(expected):
+                st.caption(f"{site} · Complete 24-hour synthetic mean {samples.value.mean():.2f} µg/m³")
+            else:
+                st.caption(f"{site} · Insufficient hourly coverage")
     st.dataframe(frame.groupby("station").value.agg(["count", "mean", "max"]), width="stretch")
     if client.synthetic:
         export = frame.map(lambda x: "'" + x if isinstance(x, str) and

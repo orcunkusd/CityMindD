@@ -21,7 +21,8 @@ operator = [Depends(require_operator)]
 @router.get("/history")
 def archive_history():
     try:
-        return {"measurements": history(3000)}
+        diagnostics = {}
+        return {"measurements": history(3000, diagnostics), "cache": diagnostics}
     except (ValueError, OverflowError, sqlite3.Error, OSError):
         raise HTTPException(503, "Archive unavailable or conflicting") from None
 

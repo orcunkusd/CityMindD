@@ -209,7 +209,9 @@ class CityMindAPIClient:
     def series(self, pollutant="PM2.5"):
         if pollutant != "PM2.5":
             return []
-        rows = self._get("/api/v1/workspace/history")["measurements"]
+        result = self._get("/api/v1/workspace/history")
+        self.cache_status = result["cache"]
+        rows = result["measurements"]
         return [dict(city=self.city, station=str(row["station_id"]), pollutant=pollutant,
                      source=row["source"], license="Unverified", unit=row["unit"],
                      value=row["value"], measured_at=row["measured_at"]) for row in rows]

@@ -98,3 +98,23 @@ def test_retrieval_receipt_is_scoped(monkeypatch):
     finally:
         context.reference_receipt.reset(token)
     assert context.reference_receipt.get() is None
+
+
+def test_rebuild_refuses_existing_target(tmp_path):
+    from citymind.memory.database import initialize_database, save_incident
+    from scripts.rebuild_memory import rebuild
+    source = tmp_path / "source.db"
+    initialize_database(source)
+    save_incident(35., "2020-01-02T00:00:00Z", "stale", "review", "historical_analysis_only", source)
+    target = tmp_path / "indexes"
+    assert rebuild(source, target)["incidents"] == 1
+    with pytest.raises(FileExistsError):
+        rebuild(source, target)
+
+
+def test_invalid_cache_diagnostics(tmp_path, monkeypatch):
+    cache(tmp_path, monkeypatch, [(5., "2026-01-02T03:04:05Z", "ppm")])
+    (tmp_path / "data/raw/openaq_pm25_invalid.json").write_text("{")
+    info = {}
+    assert history(100, info) == []
+    assert (info["files"], info["usable_files"], info["examined"], info["validated"]) == (2, 1, 1, 0)
