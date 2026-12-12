@@ -4,13 +4,84 @@ import os
 from pathlib import Path
 import secrets
 import sys
+import signal
+import socket
+import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def private_environment():
+    return dict(PATH="/usr/bin:/bin", HOME=str(Path.home()), LC_ALL="C.UTF-8",
+                PYTHON_DOTENV_DISABLED="1", PYTHONDONTWRITEBYTECODE="1",
+                HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", ANONYMIZED_TELEMETRY="False",
+                OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", STREAMLIT_BROWSER_GATHER_USAGE_STATS="false")
+
+
+def start(folder):
+    """Supervise only this invocation's local, provider-disabled children."""
+    import httpx
+
+    children = []
+    stopping = False
+
+    def stop(signum, frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    cmd = [sys.executable, "-B", str(ROOT / "scripts/workspace.py")]
+    env = private_environment()
+    for port in (8000, 8501):
+        with socket.socket() as check:
+            check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            check.bind(("127.0.0.1", port))
+    if not folder.exists() and not folder.is_symlink():
+        subprocess.run(cmd + ["init"], env=env, check=True, timeout=10)
+    try:
+        with httpx.Client(trust_env=False, timeout=1) as client:
+            for name, port, path in (("api", 8000, "/ready"), ("dashboard", 8501, "/_stcore/health")):
+                child_env = dict(env)
+                if name == "api":
+                    child_env["CITYMIND_API_ADVISORY_PROFILE"] = "mcp"
+                children.append(subprocess.Popen(cmd + [name], env=child_env, start_new_session=True))
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    if stopping:
+                        return
+                    if any(proc.poll() is not None for proc in children):
+                        raise SystemExit("Service exited during startup")
+                    try:
+                        if client.get(f"http://127.0.0.1:{port}{path}").status_code == 200:
+                            break
+                    except httpx.HTTPError:
+                        pass
+                    time.sleep(.15)
+                else:
+                    raise SystemExit("Local readiness timeout")
+        print("Private dashboard ready on 8501. Keep ports private. Ctrl+C to stop.", flush=True)
+        while not stopping:
+            if any(proc.poll() is not None for proc in children):
+                raise SystemExit("Local service exited unexpectedly")
+            time.sleep(.25)
+    finally:
+        for proc in reversed(children):
+            if proc.poll() is None:
+                proc.terminate()
+        for proc in reversed(children):
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                print("Forced stop required. Check database integrity.", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["init", "api", "dashboard", "demo", "investigate", "ingest", "doctor"])
+    parser.add_argument("command", choices=["start", "init", "api", "dashboard", "demo", "investigate", "ingest", "doctor"])
     parser.add_argument("--value", type=float)
     parser.add_argument("--measured-at")
     parser.add_argument("--cycles", type=int, choices=range(1, 25), default=1)
@@ -18,10 +89,16 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
+    if args.command == "demo":
+        clean = private_environment()
+        os.environ.clear()
+        os.environ.update(clean)
     os.environ.update(PYTHONPATH=str(ROOT / "src"), PYTHON_DOTENV_DISABLED="1",
                       STREAMLIT_BROWSER_GATHER_USAGE_STATS="false", PYTHONDONTWRITEBYTECODE="1")
     folder = Path.home() / ".citymind-local"
     keys = ("CITYMIND_API_VIEWER_KEY", "CITYMIND_API_OPERATOR_KEY", "CITYMIND_WORKSPACE_PASSWORD")
+    if args.command == "start":
+        return start(folder)
     if args.command == "doctor":
         import shutil
         from importlib.util import find_spec
@@ -41,6 +118,14 @@ def main():
     for key in keys:
         os.environ.pop(key, None)
     if args.command == "demo":
+        import shutil
+        from tempfile import mkdtemp
+        # Streamlit resolves its own credentials, theme and project files relative to HOME and cwd.
+        sandbox = Path(mkdtemp(prefix="citymind-synthetic-"))
+        (sandbox / ".streamlit").mkdir(mode=0o700)
+        shutil.copyfile(ROOT / ".streamlit/config.toml", sandbox / ".streamlit/config.toml")
+        os.chdir(sandbox)
+        os.environ["HOME"] = str(sandbox)
         os.environ.update(CITYMIND_OFFLINE_DEMO="1", CITYMIND_DASHBOARD_AUTH_MODE="local")
     else:
         if folder.is_symlink() or folder.stat().st_uid != os.getuid() or folder.stat().st_mode & 0o077:
@@ -54,7 +139,6 @@ def main():
             os.environ[key] = path.read_text().strip()
     if args.command == "ingest":
         import httpx
-        import time
         with httpx.Client(trust_env=False, timeout=40) as client:
             for index in range(args.cycles):
                 if index:
@@ -87,7 +171,7 @@ def main():
     else:
         demo = args.command == "demo"
         os.environ.update(CITYMIND_DASHBOARD_AUTH_MODE="local", CITYMIND_DASHBOARD_API_URL="http://127.0.0.1:8000")
-        cmd = ["streamlit", "run", "src/citymind/dashboard/" + ("demo_app.py" if demo else "app.py"),
+        cmd = ["streamlit", "run", str(ROOT / "src/citymind/dashboard" / ("demo_app.py" if demo else "app.py")),
                "--server.address=127.0.0.1", "--server.port=" + ("8503" if demo else "8501")]
     os.execv(sys.executable, [sys.executable, "-B", "-m", *cmd])
 

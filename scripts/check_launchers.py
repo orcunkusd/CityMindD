@@ -68,5 +68,42 @@ def check():
                 proc.wait(timeout=15)
 
 
+        # A combined launch must preserve keys, ignore ambient provider opt-ins and own shutdown.
+        credentials = folder / ".citymind-local"
+        original = {key.name: key.read_bytes() for key in credentials.iterdir()}
+        env.update(CITYMIND_API_ADVISORY_PROFILE="groq", CITYMIND_ALLOW_LIVE_ADVISORY="true",
+                   GROQ_API_KEY="test-only", LLM_ENABLED="true")
+        supervisor = subprocess.Popen(cmd + ["start"], env=env, cwd=folder)
+        try:
+            with httpx.Client(trust_env=False) as client:
+                for _ in range(150):
+                    assert supervisor.poll() is None
+                    try:
+                        if client.get("http://127.0.0.1:8501/_stcore/health").status_code == 200:
+                            break
+                    except httpx.ConnectError:
+                        pass
+                    time.sleep(.1)
+                else:
+                    raise RuntimeError("Combined launcher failed")
+                assert client.get("http://127.0.0.1:8000/ready").is_success
+                assert client.post("http://127.0.0.1:8000/api/v1/workspace/advisory/groq",
+                                   headers={"X-API-Key": original["CITYMIND_API_OPERATOR_KEY"].decode()},
+                                   json={"value": 93., "measured_at": measured}).status_code == 403
+                assert "review_anomaly" in invoke(*args, "--profile", "mcp")
+        finally:
+            supervisor.terminate()
+            assert supervisor.wait(timeout=35) == 0
+        assert original == {key.name: key.read_bytes() for key in credentials.iterdir()}
+        with httpx.Client(trust_env=False, timeout=1) as client:
+            for port in (8000, 8501, 8503):
+                try:
+                    client.get(f"http://127.0.0.1:{port}/")
+                except httpx.ConnectError:
+                    continue
+                raise AssertionError("Listener survived shutdown")
+        print("Supervised start, provider isolation, credential preservation and shutdown passed")
+
+
 if __name__ == "__main__":
     check()

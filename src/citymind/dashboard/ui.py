@@ -14,6 +14,10 @@ def apply_theme():
         overflow-wrap: anywhere;
     }
     [data-testid="stColumn"] {min-width: 0;}
+    [data-testid="stDataFrame"], [data-testid="stVegaLiteChart"] {max-width: 100%;}
+    [data-testid="stMetricDelta"] {font-variant-numeric: tabular-nums;}
+    [data-testid="stSidebar"] button {min-height: 2.6rem;}
+    [data-testid="stForm"] {border-color: #36506A;}
     button:focus-visible {outline: 3px solid #5EEAD4;}
     @media (max-width: 760px) {
         .block-container {padding-inline: 1rem;}

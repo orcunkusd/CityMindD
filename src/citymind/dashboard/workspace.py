@@ -52,7 +52,8 @@ def render(client=None):
             city = st.selectbox("Scenario city", list(CENTRES))
             client = Scenario(city, st.session_state.get("selected_" + city))
         else:
-            st.caption("İzmir · Local archive")
+            st.caption("PRIVATE WORKSPACE · İzmir")
+            st.caption("Local archive · Live polling off")
             st.button("↻ Reload workspace", width="stretch")
     if demo:
         st.warning("SYNTHETIC DEMO · " + client.city + " · January 2026 UTC · No operational access")

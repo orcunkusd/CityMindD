@@ -1,5 +1,7 @@
 # CITYMIND Security Architecture
 
+For the current private candidate, read the [eight open findings and release gates](PRIVATE_ENGINEERING.md), [trust boundary](LOCAL_RELEASE.md) and [operator authority](INVESTIGATION_GOVERNANCE.md). The dated ChromaDB decision below is historical.
+
 ## ChromaDB Security Decision
 
 Decision date: 2026-12-03

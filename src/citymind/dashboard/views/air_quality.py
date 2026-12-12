@@ -45,6 +45,12 @@ def render(client):
         st.info("No readings in this window.")
         return
     st.caption(f"{len(frame)} samples · Through {end} · {rows[0]['source']} · License {rows[0]['license']}")
+    latest_row = frame.sort_values("measured_at", ascending=False).iloc[0]
+    cards = st.columns(3)
+    cards[0].metric("Stations in view", int(frame.station.nunique()))
+    cards[1].metric("Maximum µg/m³", f"{frame.value.max():.2f}")
+    cards[2].metric("Readings", len(frame))
+    st.caption(f"Last sample in view · {latest_row.measured_at} · UTC timestamps")
     st.line_chart(frame, x="measured_at", y="value", color="station", height=310)
     st.dataframe(frame.sort_values("measured_at", ascending=False), hide_index=True, width="stretch")
     st.subheader("Station comparison")

@@ -60,6 +60,8 @@ def render(client):
 
     st.bar_chart(pd.DataFrame({"Count": [high, review]}, index=["High", "Review"]), height=150)
     st.caption("Counts cover returned flags. Select a reading for investigation.")
+    if severity != "All" and not any(r.get("analysis", {}).get("severity") == severity for r in records):
+        st.info("No flagged readings match this severity. Choose All to see other results.")
     for item in records:
 
         analysis = item.get("analysis", {})

@@ -7,8 +7,8 @@ load_dotenv(override=False)
 
 app = CorrelatedFastAPI(
     title="CityMind API",
-    description="Autonomous Smart City Intelligence Agent",
-    version="0.1.0",
+    description="Private environmental investigation and review",
+    version="1.0.0-rc.1",
 )
 
 
@@ -17,7 +17,7 @@ def home():
     return {
         "project": "CityMind",
         "message": "CityMind API is running",
-        "version": "0.1.0",
+        "version": "1.0.0-rc.1",
     }
 
 

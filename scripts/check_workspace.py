@@ -116,6 +116,13 @@ def check():
                 assert app.session_state.workspace_page == page
                 if page == "Overview":
                     assert any("24 hours" in message.value for message in app.warning)
+                if page == "Observability":
+                    next(box for box in app.checkbox if box.label.startswith("Load up to")).check().run()
+                    assert not app.exception and not app.error
+                    traces = next(box for box in app.selectbox if box.label == "Correlation ID")
+                    assert receipt["trace"] in traces.options
+                    traces.select(receipt["trace"]).run()
+                    assert not app.exception and not app.error
                 if page == "Investigations":
                     app.text_input(key="key_run_reviewed1").set_value(operator)
                     app.checkbox(key="confirm_run_reviewed1").check()

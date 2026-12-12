@@ -23,6 +23,18 @@ if errors:
     st.code("python scripts/workspace.py demo")
     st.stop()
 
+@st.cache_resource
+def synthetic_audit():
+    from pathlib import Path
+    from tempfile import mkdtemp
+    from citymind.audit.logger import configure_audit_logger
+
+    directory = Path(mkdtemp(prefix="citymind-synthetic-audit-"))
+    configure_audit_logger(directory)
+    return directory
+
+
+synthetic_audit()
 apply_theme()
 
 with st.sidebar:

@@ -6,12 +6,12 @@ The successor adds a shared seven-page interface, a deterministic city scenario,
 
 ## Start and stop
 
-Use the repository root and existing interpreter in each terminal.
+Prefer the supervised start in [README](../README.md). It starts an offline API with local MCP enabled, waits for readiness, starts Streamlit and monitors both child processes. If either exits the launcher stops the other. Stop with Ctrl+C and confirm shutdown before backup. The following split commands are for diagnosis in a clean environment. Use the repository root and existing interpreter in each terminal.
 
 ```bash
 cd /home/codespace/citymind-p04-successor
 P=/workspaces/CityMind/.venv-multiprovider/bin/python
-"$P" -B scripts/workspace.py doctor
+test -x "$P"
 ```
 
 The existing credentials in the owner's private ~/.citymind-local directory are reused. Only in a fresh home without that directory, initialize once with `"$P" -B scripts/workspace.py init`. Never replace or share those files. In terminal one start the API with local MCP enabled for authenticated operator requests.
@@ -78,7 +78,7 @@ The legacy operational feed covers one PM2.5 station. Freshness uses the past 24
 
 1. FastAPI owns authentication, admission limits and command execution. Streamlit reuses one viewer connection per render. Loopback-only commands use a separate short-lived client. The synthetic entry point supplies an in-memory implementation of the same view methods.
 2. SQLite stores remain separate to preserve existing schemas and paired idempotency rules. The additive workspace.db contains UTC observations for the fixed sensor and ordered review events bound to an incident fingerprint. A writer obtains an immediate transaction. Review events contain request IDs, not personal identities. This shared-key build has no individual attribution or tamper-proof ledger.
-3. The existing offline investigation endpoint owns bounded LangGraph and safe-stop history. The advisory endpoint shares the single execution slot. MCP uses local stdio. Groq requires server profile selection, live advisory authorization, enabled LLM configuration, credentials, verified ONNX files, approved egress and appropriate data rights. Optional tools require separate permission. Model output has no action authority. Retrieval receipts project only identifiers, references, distance and source type from admitted context. Advisory responses are transient. Audit and safe-stop history have different retention.
+3. The existing offline investigation endpoint owns bounded LangGraph and safe-stop history. The advisory endpoint shares the single execution slot. MCP uses local stdio. Groq requires server profile selection, live advisory authorization, enabled LLM configuration, credentials, verified ONNX files, approved egress and appropriate data rights. Optional tools require separate permission. Model output has no action authority. Retrieval receipts project only identifiers, references, distance and source type from admitted context. Advisory summaries and their separate review receipts persist in workspace.db. Raw model prose is excluded. Reload to see the next stage. Audit and safe-stop history have different retention.
 4. SQLite remains authoritative. Numeric and semantic Chroma collections are derived separately. Rebuild into a fresh path to isolate interrupted work. No automatic migration or cutover.
 5. The last 512 HTTP events are process-local. Historical audit and evaluation summaries can contain tests. The audit timeline shows up to 512 allowlisted events. Event timestamps and correlation IDs support investigation without exposing raw prompts.
 
@@ -86,7 +86,7 @@ The legacy operational feed covers one PM2.5 station. Freshness uses the past 24
 
 Protect credentials, historical data, prompts, evidence, approvals and audit files. Keep the checkout, home, forwarded ports, local files and operators trusted. Prevent untrusted writers from accessing the cache or SQLite directories. Authentication, path restrictions, strict payload sizes, rate limits, output filtering, bounded execution, semantic integrity checks and disabled actions reduce exposure. Viewer credentials cannot authorize commands. Untrusted model advice, shared credentials, filesystem races, poisoned local metadata, stale data and sensitive operational telemetry remain risks. The API role alone cannot establish source authenticity. Guard private forwarding and use a single API process for process-local limits.
 
-Before any deployment require current source and artifact verification, reviewed configuration, data permissions, backup restoration, fresh dependency and image scans, locked regression, qualification, hosted evidence, independent review and owner acceptance. No deployment command is authorized. Run `bash scripts/verify_product.sh` for offline host verification with existing bubblewrap permissions. This does not qualify an image.
+Before any deployment require current source and artifact verification, reviewed configuration, data permissions, backup restoration, fresh dependency and image scans, locked regression, qualification, hosted evidence, independent review and owner acceptance. No deployment command is authorized. Run `bash scripts/private_check.sh` for offline host verification with existing bubblewrap permissions. This does not qualify an image.
 
 ## Backup, restore and rollback
 
