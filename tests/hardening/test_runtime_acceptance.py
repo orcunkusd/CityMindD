@@ -84,3 +84,16 @@ def test_database_update_window():
             verify(metadata, now)
     with pytest.raises(ValueError):
         verify(dict(metadata, Version=1), start)
+
+
+def test_database_fractional_deadline():
+    from datetime import datetime
+
+    verify = runpy.run_path(str(ROOT / "scripts/verify_trivy_freshness.py"))["verify"]
+    metadata = {"Version": 2, "UpdatedAt": "2026-12-11T19:05:46.652929043Z",
+                "NextUpdate": "2026-12-12T19:05:46.652928652Z"}
+    cutoff = datetime.fromisoformat("2026-12-12T19:05:46Z")
+    verify(metadata, cutoff.replace(second=45, microsecond=999999))
+    for now in (cutoff, cutoff.replace(microsecond=1), cutoff.replace(tzinfo=None)):
+        with pytest.raises(ValueError):
+            verify(metadata, now)

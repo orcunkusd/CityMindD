@@ -9,7 +9,11 @@ import sys
 def verify(metadata, now):
     updated = datetime.fromisoformat(metadata["UpdatedAt"])
     next_update = datetime.fromisoformat(metadata["NextUpdate"])
-    if metadata["Version"] != 2 or not updated <= now < next_update:
+    # The approved window ends at the start of the named UTC second.
+    cutoff = next_update.replace(microsecond=0)
+    if (type(metadata["Version"]) is not int or metadata["Version"] != 2
+            or any(t.utcoffset() is None for t in (updated, next_update, now))
+            or not updated <= now < cutoff):
         raise ValueError("Trivy database schema or update window is invalid")
 
 

@@ -74,14 +74,7 @@ def proposal(checkpoint, bundle_sha256, seal_sha256):
     source = checked("source.sha256")
     modes = checked("source-modes.txt")
     candidate = manifest(source)
-    mode_paths = []
-    for line in modes.decode("ascii").splitlines():
-        match = re.fullmatch(r"100(?:644|755) blob [0-9a-f]{40}\t(.+)", line)
-        if not match:
-            raise ValueError("invalid tracked mode")
-        mode_paths.append(match[1])
-    if mode_paths != list(candidate):
-        raise ValueError("manifest membership or order mismatch")
+    verify_modes(modes, candidate)
     return {
         "schema": "citymind.p04.successor-review.v2", "status": "PROPOSAL_ONLY",
         "branch": "p04-resume-09-implementation", "head": head, "tree": tree,
@@ -91,6 +84,17 @@ def proposal(checkpoint, bundle_sha256, seal_sha256):
         "seconds": {"qualification": 150, "full_r2": 1620},
         "source_test_delta": compare(original, candidate),
     }
+
+
+def verify_modes(modes, candidate):
+    mode_paths = []
+    for line in modes.decode("ascii").splitlines():
+        match = re.fullmatch(r"100(?:644|755) blob [0-9a-f]{40}\t(.+)", line)
+        if not match:
+            raise ValueError("invalid tracked mode")
+        mode_paths.append(match[1])
+    if mode_paths != list(candidate):
+        raise ValueError("manifest membership or order mismatch")
 
 
 if __name__ == "__main__":
@@ -126,7 +130,16 @@ def review_only(record, detached, detached_sha256, *, checkout, source, modes,
     if not all(type(v) is int for v in (issued, expires, now)) or not issued <= now < expires:
         raise ValueError("stale review interval")
     candidate = parse(record)
-    if (candidate.get("status") != "PROPOSAL_ONLY"
+    fields = {"status", "schema", "branch", "head", "tree", "ordinary", "managed", "seconds",
+              "i4_sha256", "source_sha256", "modes_sha256", "tracked_count", "source_test_delta",
+              "seal_sha256", "bundle_sha256"}
+    if (set(candidate) != fields
+            or any(type(candidate[k]) is not str or not re.fullmatch(r"[a-f0-9]{40}", candidate[k])
+                   for k in ("head", "tree"))
+            or any(type(candidate[k]) is not str or not re.fullmatch(r"[a-f0-9]{64}", candidate[k])
+                   for k in ("seal_sha256", "bundle_sha256"))
+            or type(candidate["tracked_count"]) is not int
+            or candidate.get("status") != "PROPOSAL_ONLY"
             or candidate.get("schema") != "citymind.p04.successor-review.v2"
             or candidate.get("branch") != "p04-resume-09-implementation"
             or candidate.get("ordinary") != [5054, ORDINARY]
@@ -141,13 +154,21 @@ def review_only(record, detached, detached_sha256, *, checkout, source, modes,
     entries = manifest(source)
     if len(entries) != candidate["tracked_count"] or any(entries.get(k) != v for k, v in FIXED.items()):
         raise ValueError("historical control or inventory drift")
+    verify_modes(modes, entries)
+    baseline = BASELINE.read_bytes()
+    if digest(baseline) != I4 or candidate["source_test_delta"] != compare(manifest(baseline), entries):
+        raise ValueError("historical comparison mismatch")
     if execution != fresh_execution or digest(execution) != review["execution_sha256"]:
         raise ValueError("stale execution inventory")
     inventory = json.loads(execution)
     identity = {"head": checkout["head"], "tree": checkout["tree"],
                 "manifest_sha256": digest(source), "tracked_count": len(entries),
                 "path": "/home/codespace/citymind-p04-successor"}
-    if (inventory.get("schema") != 2 or inventory.get("roles", {}).get("successor") != identity
+    if (type(inventory) is not dict or set(inventory) != {"schema", "roles", "entries", "native", "absent"}
+            or type(inventory["schema"]) is not int or inventory["schema"] != 2
+            or any(type(inventory[k]) is not dict for k in ("roles", "entries", "native"))
+            or type(inventory["absent"]) is not list
+            or inventory["roles"].get("successor") != identity
             or not inventory.get("entries") or not inventory.get("native")):
         raise ValueError("inventory belongs to another execution")
     return {"status": "REVIEW_ONLY", "proposal_sha256": digest(record), "authorized": False}

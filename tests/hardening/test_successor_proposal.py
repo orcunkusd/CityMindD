@@ -62,16 +62,24 @@ def review_inputs(fault):
         files["scripts/evidence/provenance.py"] = "0" * 64
     source = "".join(f"{h}  {p}\n" for p, h in files.items()).encode()
     modes = "".join(f"100644 blob {'a' * 40}\t{p}\n" for p in files).encode()
-    record = encode(dict(checkout, schema="citymind.p04.successor-review.v2",
+    if fault == "mode-alias":
+        modes = modes.replace(b"100644", b"120000")
+    proposal = dict(checkout, schema="citymind.p04.successor-review.v2",
                          status="ACTIVE" if fault == "activation" else "PROPOSAL_ONLY",
                          ordinary=[5054, MODULE["ORDINARY"]], managed=[96, MODULE["MANAGED"]],
                          i4_sha256=MODULE["I4"], seconds={"qualification": 150, "full_r2": 1620},
-                         source_sha256=digest(source), modes_sha256=digest(modes), tracked_count=len(files)))
+                         source_sha256=digest(source), modes_sha256=digest(modes), tracked_count=len(files),
+                         bundle_sha256="b" * 64, seal_sha256="c" * 64, source_test_delta={})
+    if fault == "proposal-grant":
+        proposal["authorized"] = True
+    if fault == "delta":
+        proposal["source_test_delta"] = {"unobserved": {}}
+    record = encode(proposal)
     identity = dict(head=checkout["head"], tree=checkout["tree"], manifest_sha256=digest(source),
                     tracked_count=len(files), path="/home/codespace/citymind-p04-successor")
     if fault == "old-revision":
         identity["head"] = "0" * 40
-    execution = encode(dict(schema=2, roles={"successor": identity}, entries={"a": {}}, native={"b": {}}))
+    execution = encode(dict(schema=2, absent=[], roles={"successor": identity}, entries={"a": {}}, native=["b"] if fault == "native-list" else {"b": {}}))
     review = dict(schema="citymind.p04.detached-review.v2", proposal_sha256=digest(record),
                   execution_sha256=digest(execution), issued=100, expires=110)
     if fault == "extra-grant":
@@ -92,6 +100,18 @@ def review_inputs(fault):
                 fresh_execution=b"{}" if fault == "stale" else execution, now=110 if fault == "expiry" else 105)
 
 
+@pytest.fixture(autouse=True)
+def review_baseline(monkeypatch, tmp_path):
+    import hashlib
+
+    baseline = tmp_path / "source.sha256"
+    baseline.write_bytes("".join(f"{h}  {p}\n" for p, h in FIXED.items()).encode())
+    namespace = MODULE["review_only"].__globals__
+    monkeypatch.setitem(namespace, "BASELINE", baseline)
+    monkeypatch.setitem(namespace, "I4", hashlib.sha256(baseline.read_bytes()).hexdigest())
+    monkeypatch.setitem(MODULE, "I4", namespace["I4"])
+
+
 def test_matching_review_never_authorizes_execution():
     outcome = MODULE["review_only"](**review_inputs(None))
     assert outcome["status"] == "REVIEW_ONLY" and outcome["authorized"] is False
@@ -99,6 +119,7 @@ def test_matching_review_never_authorizes_execution():
 
 @pytest.mark.parametrize("fault", [
     "head", "tree", "branch", "content", "modes", "missing", "unexpected", "stale",
+    "proposal-grant", "delta", "mode-alias", "native-list",
     "old-revision", "expiry", "pin", "v1-bypass", "activation", "extra-grant",
 ])
 def test_review_fails_closed(fault):
