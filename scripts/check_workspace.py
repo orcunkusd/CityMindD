@@ -80,6 +80,8 @@ def check():
             initialize_database(db)
             identifier = save_incident(95., "2020-01-01T11:00:00Z", "stale", "high",
                                        "historical_analysis_only", db)
+            from citymind.memory.vector_store import save_incident_vector
+            save_incident_vector(identifier, 95., "stale", "high", "historical_analysis_only", Path(work, "chroma"))
             with httpx.Client(base_url="http://127.0.0.1:8000/api/v1/workspace/", trust_env=False,
                               headers={"X-API-Key": operator}, timeout=35) as api_client:
                 for route in ["refresh", f"reviews/{identifier}/reviewed", "advisory/mcp"]:
@@ -95,6 +97,15 @@ def check():
                 assert mcp.is_success, mcp.status_code
                 print("MCP", mcp.json())
                 assert mcp.json()["monitoring_status"] == "measurement_received"
+                receipt = mcp.json()["review"]
+                assert receipt["outcome"] == "review_anomaly" and not receipt["external_action"]
+                assert receipt["references"][0]["source_reference"] == f"/api/v1/incidents/{identifier}"
+                assert receipt["origin"] == "operator"
+                route = f"reviews/{receipt['id']}/reviewed?subject=advisory"
+                assert api_client.post(route, headers={"X-API-Key": viewer}).status_code == 403
+                assert not api_client.get(f"reviews/{receipt['id']}?subject=advisory").json()["events"]
+                limited = api_client.post("advisory/mcp", json=body)
+                assert limited.status_code == 429 and limited.headers["Retry-After"] == "60"
                 assert api_client.get("traces").json()["events"]
                 assert api_client.get("requests").json()["requests"]
             (raw / "openaq_pm25_fixture.json").unlink()
@@ -105,6 +116,11 @@ def check():
                 assert app.session_state.workspace_page == page
                 if page == "Overview":
                     assert any("24 hours" in message.value for message in app.warning)
+                if page == "Investigations":
+                    app.text_input(key="key_run_reviewed1").set_value(operator)
+                    app.checkbox(key="confirm_run_reviewed1").check()
+                    next(f for f in app.button if f.label == "Mark advisory reviewed").click().run()
+                    assert not app.error and not app.exception and app.json
                 if page == "Air Quality":
                     assert len(app.dataframe[0].value) == 2
                     next(f for f in app.text_input if f.label == "Operator API key").set_value(operator)
@@ -128,6 +144,19 @@ def check():
                 else:
                     raise RuntimeError("API restart failed")
                 assert len(restored.get("/api/v1/workspace/history").json()["measurements"]) == 2
+                workspace = "/api/v1/workspace/"
+                next(button for button in app.button if button.label == "Retry connection").click().run()
+                app.button(key="nav_Investigations").click().run()
+                assert not app.error and not app.exception
+                next(f for f in app.selectbox if f.label == "Execution profile").select("mcp").run()
+                app.text_input(key="key_mcpNone").set_value(operator)
+                app.checkbox(key="confirm_mcpNone").check()
+                next(f for f in app.button if f.label == "Run mcp investigation").click().run()
+                assert not app.error and not app.exception and app.json
+                runs = restored.get(workspace + "history?kind=advisories").json()["runs"]
+                assert len(runs) == 2 and runs[0]["outcome"] == "historical_only"
+                assert runs[0]["origin"].startswith("matches_local_openaq")
+                assert restored.get(workspace + "reviews/1?subject=advisory").json()["events"][0]["stage"] == "reviewed"
                 assert restored.get(url).json()["investigations"]
                 assert len(restored.get("/api/v1/workspace/" + prefix.rstrip("/")).json()["events"]) == 2
             app.run()

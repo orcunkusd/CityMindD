@@ -85,12 +85,19 @@ def run_multi_city_agent(
         for outcome in report.outcomes:
             assessment = outcome.assessment
 
+            quality = assessment.result.quality if assessment is not None else None
             cities.append({
                 "city_id": outcome.city_id,
                 "provider_id": outcome.provider_id.value,
                 "status": outcome.status.value,
                 "reason": outcome.reason.value,
                 "quota_reserved": outcome.quota_reserved,
+                "unit": quality.unit.value if quality else None,
+                "validated": quality.valid if quality else None,
+                "examined": quality.total if quality else None,
+                "duplicates": quality.duplicates if quality else None,
+                "conflicts": quality.conflicts if quality else None,
+                "truncation_possible": assessment.result.possible_truncation if assessment else None,
                 "quality_status": (
                     assessment.result.quality.status.value
                     if assessment is not None

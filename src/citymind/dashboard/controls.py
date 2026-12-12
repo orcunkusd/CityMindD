@@ -6,9 +6,10 @@ def command(client, action, label, body=None, identifier=None):
     if client.synthetic or client.config.api_url != "http://127.0.0.1:8000":
         return
     with st.expander("Operator · " + label):
-        with st.form(action + str(identifier), clear_on_submit=True):
-            secret = st.text_input("Operator API key", type="password", max_chars=256)
-            confirmed = st.checkbox("I authorize this operation")
+        form_id = action + str(identifier)
+        with st.form(form_id, clear_on_submit=True):
+            secret = st.text_input("Operator API key", type="password", max_chars=256, key="key_" + form_id)
+            confirmed = st.checkbox("I authorize this operation", key="confirm_" + form_id)
             if st.form_submit_button(label):
                 if not confirmed:
                     st.warning("Explicit confirmation required.")

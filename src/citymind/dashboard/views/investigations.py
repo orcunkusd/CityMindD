@@ -14,6 +14,36 @@ def humanize(value):
     ).capitalize()
 
 
+def review_queue(client):
+    runs = client.advisory_history()
+    if not runs:
+        st.caption("MCP and Groq review records will appear here after an authorized run.")
+        return
+    by_id = {run["id"]: run for run in runs}
+    key = st.selectbox("Advisory history · latest 50", list(by_id),
+                       format_func=lambda k: f"#{k} · {by_id[k]['profile'].upper()} · {by_id[k]['recorded']}")
+    run = by_id[key]
+    with st.container(border=True):
+        st.subheader(humanize(run["outcome"]))
+        st.write("Suggested next step", humanize(run["recommendation"]))
+        st.caption(f"PM2.5 · {run['sample']['value']} µg/m³ · {run['sample']['measured_at']} · "
+                   f"{humanize(run['freshness'])} · {humanize(run['origin'])}")
+        st.caption("Operator review required. Historical evidence cannot establish a current cause.")
+        if run["references"]:
+            st.dataframe(run["references"], hide_index=True)
+        else:
+            st.caption("No corroborating reference. Assessment limited to the input sample.")
+        st.code(f"Workflow {run['trace']}\nHTTP {run['request']}")
+        events = client.reviews(key, advisory=True)
+        if events:
+            st.dataframe(events, hide_index=True)
+        if len(events) < 2:
+            stage = ("reviewed", "acknowledged")[len(events)]
+            command(client, "run_" + stage, "Mark advisory " + stage, identifier=key)
+        else:
+            st.success("Review acknowledged. No action dispatched.")
+
+
 def render(client):
 
     st.title("Investigation Intelligence")
@@ -37,6 +67,7 @@ def render(client):
     if client.synthetic:
         st.caption("Scenario snapshot. Freshness is relative to the simulated clock. No live graph execution.")
     if not client.synthetic:
+        review_queue(client)
         samples = client.measurements()["measurements"]
         if samples:
             choices = [(s["value"], s["measured_at"]) for s in samples]

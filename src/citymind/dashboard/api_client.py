@@ -219,10 +219,13 @@ class CityMindAPIClient:
     def requests(self):
         return self._get("/api/v1/workspace/requests")["requests"]
 
-    def reviews(self, identifier):
+    def advisory_history(self):
+        return self._get("/api/v1/workspace/history", {"kind": "advisories"})["runs"]
+
+    def reviews(self, identifier, *, advisory=False):
         if type(identifier) is not int or identifier <= 0:
             raise DashboardAPIError("Invalid incident")
-        return self._get(f"/api/v1/workspace/reviews/{identifier}")["events"]
+        return self._get(f"/api/v1/workspace/reviews/{identifier}", {"subject": "advisory"} if advisory else None)["events"]
 
     def command(self, key, action, body=None, identifier=None):
         if self.config.api_url != "http://127.0.0.1:8000" or not (
@@ -232,6 +235,8 @@ class CityMindAPIClient:
                   "mcp": "workspace/advisory/mcp", "groq": "workspace/advisory/groq"}
         if action in ("reviewed", "acknowledged") and type(identifier) is int and identifier > 0:
             route = f"workspace/reviews/{identifier}/{action}"
+        elif action in ("run_reviewed", "run_acknowledged") and type(identifier) is int and identifier > 0:
+            route = f"workspace/reviews/{identifier}/{action[4:]}?subject=advisory"
         elif action in routes:
             route = routes[action]
         else:
@@ -240,6 +245,8 @@ class CityMindAPIClient:
             with httpx.Client(trust_env=False, timeout=45, follow_redirects=False) as client:
                 response = client.post(self.config.api_url + "/api/v1/" + route,
                                        headers={"X-API-Key": key}, json=body)
+                if response.status_code == 429:
+                    raise DashboardAPIError("Operation busy or rate limited. Check history and wait one minute.")
                 response.raise_for_status()
                 return response.json()
         except (ValueError, httpx.HTTPError):

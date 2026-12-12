@@ -37,6 +37,9 @@ async def run(profile, measurement):
         budget.ensure_active()
         output = {key: state.get(key) for key in ("monitoring_status", "decision", "investigation_status",
                                                   "investigation_stop_reason", "llm_status", "tool_status")}
+        assessment = state.get("analysis") or {}
+        output["freshness"] = assessment.get("data_status", "unavailable")
+        output["severity"] = assessment.get("severity", "unknown")
         output["correlation_id"] = active_runtime.get().correlation_id
         output["retrieved_references"] = references
         if profile == "groq" and state.get("llm_status") == "completed":

@@ -11,6 +11,7 @@ from citymind.api.routers.incidents import incident_detail
 from citymind.api.routers.investigations import _execution_slot
 from citymind.api.schemas import PM25Measurement
 from citymind.api.security import require_operator
+from citymind.api.services import advisories
 from citymind.api.services.archive import history, ingest, review
 from citymind.observability.request import active_request_id
 
@@ -19,8 +20,10 @@ operator = [Depends(require_operator)]
 
 
 @router.get("/history")
-def archive_history():
+def archive_history(kind: Literal["measurements", "advisories"] = "measurements"):
     try:
+        if kind == "advisories":
+            return {"runs": advisories.summaries()}
         diagnostics = {}
         return {"measurements": history(3000, diagnostics), "cache": diagnostics}
     except (ValueError, OverflowError, sqlite3.Error, OSError):
@@ -40,19 +43,28 @@ def refresh():
         raise HTTPException(409, "Archive import rejected") from None
 
 
-def fingerprint(identifier):
+def fingerprint(identifier, subject):
+    if subject == "advisory":
+        try:
+            return advisories.review_key(identifier)
+        except LookupError:
+            raise HTTPException(404, "Advisory not found") from None
+        except (ValueError, sqlite3.Error, OSError):
+            raise HTTPException(503, "Advisory unavailable") from None
     return hashlib.sha256(incident_detail(identifier).model_dump_json().encode()).hexdigest()
 
 
 @router.get("/reviews/{identifier}")
-def receipts(identifier: int = Path(ge=1, le=2**63-1)):
-    return {"events": review(fingerprint(identifier))}
+def receipts(identifier: int = Path(ge=1, le=2**63-1),
+             subject: Literal["incident", "advisory"] = "incident"):
+    return {"events": review(fingerprint(identifier, subject))}
 
 
 @router.post("/reviews/{identifier}/{stage}", dependencies=operator)
-def transition(stage: Literal["reviewed", "acknowledged"], identifier: int = Path(ge=1, le=2**63-1)):
+def transition(stage: Literal["reviewed", "acknowledged"], identifier: int = Path(ge=1, le=2**63-1),
+             subject: Literal["incident", "advisory"] = "incident"):
     try:
-        return {"events": review(fingerprint(identifier), stage, active_request_id.get())}
+        return {"events": review(fingerprint(identifier, subject), stage, active_request_id.get())}
     except ValueError:
         raise HTTPException(409, "Invalid review transition") from None
 
@@ -66,7 +78,15 @@ async def advisory(profile: Literal["mcp", "groq"], measurement: PM25Measurement
     if not _execution_slot.acquire(blocking=False):
         raise HTTPException(429, "Investigation busy")
     try:
-        return await run(profile, measurement)
+        from anyio.to_thread import run_sync
+        from citymind.runtime.context import operation_scope
+        with operation_scope() as budget:
+            origin = await run_sync(advisories.provenance, measurement)
+            budget.ensure_active()
+            result = await run(profile, measurement)
+            result["review"] = await run_sync(advisories.record, profile, measurement, result,
+                                              active_request_id.get(), origin)
+            return result
     except Exception:
         raise HTTPException(503, "Advisory unavailable") from None
     finally:

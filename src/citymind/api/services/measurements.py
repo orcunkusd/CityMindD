@@ -1,6 +1,6 @@
 """Bounded local OpenAQ measurement reader."""
 
-import json
+from citymind.bounded_json import decode
 from datetime import timezone
 from heapq import nlargest
 import os
@@ -30,15 +30,6 @@ def list_measurements(
         from citymind.api.services.archive import history
         return history(limit)
     return read_cache(limit, directory)
-
-
-def _unique_fields(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Ambiguous cache record")
-        result[key] = value
-    return result
 
 
 def read_cache(limit, directory=RAW_DIRECTORY, diagnostics=None):
@@ -72,13 +63,15 @@ def read_cache(limit, directory=RAW_DIRECTORY, diagnostics=None):
             if len(content) > MAX_FILE_BYTES:
                 continue
 
-            document = json.loads(content, object_pairs_hook=_unique_fields)
+            document = decode(content, limit=MAX_FILE_BYTES)
 
             if not isinstance(document, dict):
                 continue
 
             if (
                 document.get("source") != "OpenAQ"
+                or type(document.get("station_id")) is not int
+                or type(document.get("sensor_id")) is not int
                 or document.get("station_id") != 2946
                 or document.get("sensor_id") != 2078778
                 or document.get("pollutant") != "pm25"

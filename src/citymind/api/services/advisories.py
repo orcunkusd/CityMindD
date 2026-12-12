@@ -1,0 +1,129 @@
+"""Append-only advisory summaries. Model prose never becomes an observation."""
+import hashlib
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from citymind.api.schemas import PM25Measurement
+from citymind.api.services.archive import DB, connection, history
+from citymind.bounded_json import decode
+from citymind.runtime.context import ensure_active
+
+
+class Reference(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    document_id: str = Field(max_length=256)
+    source_type: Literal["knowledge", "incident"]
+    source_reference: str = Field(max_length=512)
+    historical: bool
+    distance: float
+
+
+class Advisory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    trace: UUID
+    request: UUID
+    recorded: AwareDatetime
+    profile: Literal["mcp", "groq"]
+    sample: PM25Measurement
+    origin: Literal["operator", "matches_local_openaq_2946_2078778"]
+    freshness: Literal["fresh", "stale", "unavailable"]
+    severity: Literal["normal", "review", "high", "unknown"]
+    outcome: Literal["insufficient_evidence", "historical_only", "review_anomaly", "continue_monitoring"]
+    recommendation: Literal["request_human_review", "request_additional_data", "continue_monitoring"]
+    references: list[Reference] = Field(max_length=8)
+    review_required: Literal[True] = True
+    external_action: Literal[False] = False
+
+
+def related(sample, freshness, severity):
+    """Treat numeric search as candidate IDs only. Cite only matching SQLite facts."""
+    directory = Path(os.getenv("CITYMIND_CHROMA_PATH", "chroma"))
+    if not (directory / "chroma.sqlite3").is_file():
+        return []
+    from citymind.memory.database import get_incident
+    from citymind.memory.vector_store import search_similar_incidents
+
+    refs = []
+    for hit in search_similar_incidents(sample.value, freshness, severity, 3, directory):
+        ensure_active()
+        meta = hit["metadata"]
+        key = meta.get("incident_id")
+        if type(key) is not int or not 1 <= key < 2**63 or hit["vector_id"] != f"incident-{key}":
+            continue
+        row = get_incident(key, os.getenv("CITYMIND_DB_PATH", "data/citymind_incidents.db"))
+        if row and all(meta.get(k) == row[k] for k in ("measurement_value", "severity", "decision", "data_status")):
+            refs.append(Reference(document_id=hit["vector_id"], source_type="incident", historical=True,
+                                  source_reference=f"/api/v1/incidents/{key}", distance=hit["distance"]))
+    return refs
+
+
+def provenance(sample):
+    ensure_active()
+    origin = "operator"
+    for reading in history(3000):
+        if reading.measured_at == sample.measured_at:
+            if reading.value != sample.value:
+                raise ValueError("Contradictory observation")
+            origin = "matches_local_openaq_2946_2078778"
+            break
+    return origin
+
+
+def record(profile, sample, result, request, origin):
+    ensure_active()
+    fresh, severity = result["freshness"], result["severity"]
+    refs = list(result["retrieved_references"])
+    outcome, advice = "insufficient_evidence", "request_additional_data"
+    if fresh in ("stale", "fresh") and severity in ("high", "normal", "review"):
+        refs.extend(related(sample, fresh, severity))
+        if fresh == "stale":
+            outcome, advice = "historical_only", "request_human_review"
+        elif severity != "normal":
+            outcome, advice = "review_anomaly", "request_human_review"
+        else:
+            outcome, advice = "continue_monitoring", "continue_monitoring"
+    if profile == "groq" and (not result["retrieved_references"] or "advisory_only" not in result):
+        outcome, advice = "insufficient_evidence", "request_additional_data"
+    summary = Advisory(trace=result["correlation_id"], request=request, recorded=datetime.now(timezone.utc),
+                       profile=profile, sample=sample, origin=origin, freshness=fresh, severity=severity,
+                       outcome=outcome, recommendation=advice, references=refs)
+    payload = summary.model_dump_json().encode()
+    decode(payload)
+    with connection(True) as db:
+        ensure_active()
+        db.execute("""CREATE TABLE IF NOT EXISTS advisories(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, trace TEXT UNIQUE NOT NULL, payload BLOB NOT NULL)""")
+        key = db.execute("INSERT INTO advisories(trace,payload) VALUES(?,?)",
+                         (str(summary.trace), payload)).lastrowid
+        ensure_active()
+    return dict(id=key, **summary.model_dump(mode="json"))
+
+
+def summaries(identifier=None):
+    if not DB.exists() and not DB.is_symlink():
+        return []
+    with connection() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='advisories'").fetchone():
+            return []
+        rows = db.execute("SELECT id,trace,substr(payload,1,16385) FROM advisories "
+                          "WHERE (? IS NULL OR id=?) ORDER BY id DESC LIMIT 50", (identifier, identifier))
+        records = []
+        for key, trace, payload in rows:
+            summary = Advisory.model_validate(decode(payload))
+            if trace != str(summary.trace):
+                raise ValueError("Broken trace")
+            records.append(dict(id=key, **summary.model_dump(mode="json")))
+        return records
+
+
+def review_key(identifier):
+    import json
+    rows = summaries(identifier)
+    if not rows:
+        raise LookupError("Unknown advisory")
+    return "advisory-" + hashlib.sha256(json.dumps(rows[0], sort_keys=True).encode()).hexdigest()
