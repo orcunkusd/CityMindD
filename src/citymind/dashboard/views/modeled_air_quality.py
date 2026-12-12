@@ -12,7 +12,6 @@ LABELS = {"izmir": "Izmir", "barcelona": "Barcelona", "vienna": "Vienna"}
 def render(client):
     st.subheader("Modeled air quality")
     st.caption("Open-Meteo / CAMS · Grid estimates · Completed UTC hours")
-    st.caption(NOTICE)
     cities = st.multiselect("Cities", list(CITIES), default=["izmir"], format_func=LABELS.__getitem__)
     pollutant = st.selectbox("Modeled pollutant", ["pm2_5", "pm10"],
                             format_func={"pm2_5": "PM2.5", "pm10": "PM10"}.__getitem__)
@@ -33,6 +32,7 @@ def render(client):
         st.caption(f"{LABELS[city]} · {freshness} · {len(rows)} completed hours · "
                    f"{rows[0]['valid_at']} through {rows[-1]['valid_at']} · "
                    f"Retrieved {evidence['retrieved_at']} · {evidence['attribution']}")
+        st.caption(evidence.get("rights_notice", NOTICE))
         if stats := evidence["statistics"].get(pollutant):
             st.metric(f"{LABELS[city]} latest modeled concentration",
                       f"{stats['latest']:.2f} {UNIT}",

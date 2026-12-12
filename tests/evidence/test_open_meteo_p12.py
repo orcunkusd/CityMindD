@@ -376,3 +376,25 @@ def test_review_integrity_and_duplicate_receipt_fields(tmp_path):
     receipt.chmod(0o600)
     with pytest.raises(ValueError, match="Duplicate"):
         terms(tmp_path)
+
+
+def test_auto_domain_attribution_and_information_years(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    db = tmp_path / "model.sqlite"
+    for stamp, years in [(NOW, "2026"), (NOW.replace(year=2027, month=1, day=2), "2026–2027")]:
+        save_snapshot(db, "izmir", raw(payload(now=stamp)), stamp)
+        evidence = read_evidence("izmir", path=db, now=stamp)
+        with closing(sqlite3.connect(db)) as connection:
+            manifest = connection.execute(
+                "SELECT manifest FROM modeled_snapshots WHERE digest=?", (evidence["source_sha256"],)
+            ).fetchone()[0]
+        for record in (json.loads(manifest), evidence, json.loads(advisory_context(evidence))):
+            assert f"Information {years}." in record["rights_notice"]
+            assert "European Commission nor ECMWF" in record["rights_notice"]
+            assert "CC BY 4.0" in record["rights_notice"]
+            assert "ENSEMBLE" in record["attribution"]
+            assert "Individual contributors unknown" in record["attribution"]
+            assert all(doi in record["attribution"] for doi in ("a4005cee", "04a0b097", "7cc0465a"))
+        assert "domains" not in evidence["query"]

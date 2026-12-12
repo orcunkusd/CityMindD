@@ -16,13 +16,17 @@ CITIES = MappingProxyType({
     "vienna": (48.2082, 16.3738),
 })
 PROVIDER = "open-meteo"
-ATTRIBUTION = "Open-Meteo Air Quality API / Copernicus Atmosphere Monitoring Service (CAMS)"
+ATTRIBUTION = (
+    "Open-Meteo https://open-meteo.com/en/docs/air-quality-api · EU Copernicus Atmosphere Monitoring "
+    "Service (CAMS) · CAMS European air quality ENSEMBLE providers. Auto domain candidates: "
+    "European forecast https://doi.org/10.24381/a4005cee, global forecast https://doi.org/10.24381/04a0b097, "
+    "European reanalysis https://doi.org/10.24381/7cc0465a. Individual contributors unknown."
+)
 NOTICE = (
-    "Contains modified Copernicus Atmosphere Monitoring Service information via Open-Meteo. "
     "CityMind selects completed hours, rounds displayed values and computes changes and screening signals. "
-    "Neither the European Commission nor ECMWF is responsible for use of the Copernicus information or data. "
-    "Open-Meteo data license reference https://open-meteo.com/en/license "
-    "(CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). CAMS product terms pending verification."
+    "Neither the European Commission nor ECMWF is responsible for any use of this information. "
+    "Open-Meteo https://open-meteo.com/en/licence · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ "
+    "· CAMS https://apps.ecmwf.int/datasets/licences/cams/"
 )
 POLLUTANTS = ("pm2_5", "pm10")
 UNIT = "μg/m³"
@@ -90,8 +94,11 @@ def parse_snapshot(city, raw, retrieved_at):
         raise
     except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
         raise ModelDataError("Invalid Open-Meteo response") from None
+    years = str(first.year) if first.year == retrieved_at.year else f"{first.year}–{retrieved_at.year}"
+    notice = f"Contains modified Copernicus Atmosphere Monitoring Service Information {years}. {NOTICE}"
     return dict(
-        city=city, provider=PROVIDER, data_classification="modeled", attribution=ATTRIBUTION, rights_notice=NOTICE,
+        city=city, provider=PROVIDER, data_classification="modeled", attribution=ATTRIBUTION,
+        rights_notice=notice,
         source_url=ENDPOINT, query=QUERY.copy(), units={key: UNIT for key in POLLUTANTS},
         requested_coordinates=dict(latitude=requested_lat, longitude=requested_lon),
         grid_coordinates=dict(latitude=latitude, longitude=longitude),

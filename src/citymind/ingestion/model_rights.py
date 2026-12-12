@@ -7,7 +7,7 @@ import stat
 
 from citymind.bounded_json import decode
 
-REVIEW_SHA256 = "027278d82b38c9180a76a0363e2c3cb2608fe86dda1b59e50507c91a8f77f534"
+REVIEW_SHA256 = "88faf60994bef6e27422596134875becea37f6f92a3053f76bd7692ac5b1f09f"
 
 
 def private_root():
