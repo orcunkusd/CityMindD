@@ -1,8 +1,9 @@
 """CITYMIND intelligence workspace."""
 
+import os
 import streamlit as st
 
-from citymind.dashboard.auth import is_authorized
+from citymind.dashboard.auth import is_authorized, local_login_allowed
 
 from citymind.dashboard.config import load_dashboard_config
 
@@ -34,18 +35,29 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-if not is_authorized(st.context.headers):
-    st.error("Access denied.")
-    st.stop()
-
-apply_theme()
-
 try:
     config = load_dashboard_config()
 
 except ValueError:
     st.error("Workspace configuration is unavailable.")
     st.stop()
+
+if os.getenv("CITYMIND_DASHBOARD_AUTH_MODE") == "azure":
+    if os.getenv("CITYMIND_TRUSTED_IDENTITY_PROXY") != "1":
+        st.error("Trusted identity proxy required.")
+        st.stop()
+else:
+    password = st.sidebar.text_input("Workspace password", type="password", max_chars=128)
+    address = st.get_option("server.address")
+    if not local_login_allowed(address, password):
+        st.info("Enter your workspace password on the private dashboard port.")
+        st.stop()
+
+if not is_authorized(st.context.headers):
+    st.error("Access denied.")
+    st.stop()
+
+apply_theme()
 
 client = CityMindAPIClient(config)
 
@@ -54,11 +66,22 @@ with st.sidebar:
     brand()
 
     try:
-        client.health()
+        if client.health().get("status") != "healthy":
+            raise DashboardAPIError("Health check failed")
         st.success("Backend connected")
 
     except DashboardAPIError:
         st.error("Backend unavailable")
+        st.button("Retry connection")
+        st.stop()
+
+    try:
+        if client.readiness().get("status") != "ready":
+            raise DashboardAPIError("Readiness failed")
+        st.caption("Incident database ready")
+    except DashboardAPIError:
+        st.warning("Connected, but backend is not ready.")
+        st.button("Retry readiness")
         st.stop()
 
     st.caption("WORKSPACE")
@@ -71,7 +94,7 @@ with st.sidebar:
         "Air Quality": "◉  Air Quality",
         "Anomalies": "◇  Anomalies",
         "Incidents": "▤  Incidents",
-        "Investigations": "◎  Investigations",
+        "Investigations": "◎  AI Investigations",
         "Observability": "◈  Observability",
         "Multi-City": "◎  Multi-City",
     }
@@ -117,6 +140,12 @@ pages = {
     "Multi-City": multi_city.render,
 }
 
-pages[page](client)
+with st.spinner("Loading workspace…"):
+    try:
+        pages[page](client)
+    except DashboardAPIError as error:
+        st.error(str(error))
+    except (ValueError, KeyError, TypeError, IndexError):
+        st.error("Unexpected backend data. Refresh or check the API.")
 
 footer()

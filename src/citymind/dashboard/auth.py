@@ -63,3 +63,19 @@ def is_authorized(
         expected,
         principal,
     )
+
+
+def local_login_allowed(address: str, password: str) -> bool:
+    """Require a separate high-entropy workspace secret even behind port forwarding."""
+    expected = os.getenv("CITYMIND_WORKSPACE_PASSWORD", "")
+    container = (
+        os.getenv("CITYMIND_CONTAINER_BIND") == "1"
+        and os.getenv("CITYMIND_DASHBOARD_API_URL") == "http://api:8000"
+        and address == "0.0.0.0"
+    )
+    return (
+        (address in {"127.0.0.1", "::1", "localhost"} or container)
+        and 32 <= len(expected) <= 128 and expected.isascii() and expected.isalnum()
+        and expected not in (os.getenv("CITYMIND_API_VIEWER_KEY"), os.getenv("CITYMIND_API_OPERATOR_KEY"))
+        and password.isascii() and hmac.compare_digest(expected, password)
+    )

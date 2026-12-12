@@ -37,11 +37,12 @@ def render(client):
 
     frame["measured_at"] = pd.to_datetime(
         frame["measured_at"],
-        utc=True,
+        utc=True, format="ISO8601",
     )
 
     frame = frame.sort_values("measured_at")
 
+    st.caption("OpenAQ · Station 2946 · Sensor 2078778 · All timestamps in UTC")
     columns = st.columns(3)
 
     columns[0].metric(

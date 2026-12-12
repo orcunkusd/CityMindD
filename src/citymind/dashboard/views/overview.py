@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from citymind.ingestion.data_quality import check_measurement_freshness
 from citymind.dashboard.api_client import DashboardAPIError
 
 from citymind.dashboard.ui import (
@@ -62,6 +63,9 @@ def render(client):
     )
 
     if latest:
+        freshness = check_measurement_freshness({"period": {"datetimeTo": {"utc": latest["measured_at"]}}})
+        if not freshness["is_fresh"]:
+            st.warning("The latest timestamp is outside the past 24 hours. Historical analysis only.")
         st.caption(
             f"Latest cached measurement: "
             f"{latest['measured_at']} | Source: OpenAQ"
@@ -92,7 +96,7 @@ def render(client):
 
                 frame["measured_at"] = pd.to_datetime(
                     frame["measured_at"],
-                    utc=True,
+                    utc=True, format="ISO8601",
                 )
 
                 frame = frame.sort_values("measured_at")
@@ -129,7 +133,7 @@ def render(client):
                 st.caption("Awaiting measurement records")
 
             st.write("**AI investigation**")
-            st.caption("Standby · Execution disabled")
+            st.caption("Operator runs via API · View saved evidence here")
 
             st.write("**Autonomous actions**")
             st.caption("Live alerts disabled")

@@ -48,6 +48,8 @@ services:
     environment:
       CITYMIND_DASHBOARD_API_URL: "http://api:8000"
       CITYMIND_DASHBOARD_AUTH_MODE: "local"
+      CITYMIND_CONTAINER_BIND: "1"
+      CITYMIND_WORKSPACE_PASSWORD: "${CITYMIND_WORKSPACE_PASSWORD:?Separate workspace password required}"
       CITYMIND_API_VIEWER_KEY: "${CITYMIND_API_VIEWER_KEY:?Viewer key required}"
 
     volumes:

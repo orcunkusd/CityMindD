@@ -16,7 +16,7 @@ def render(client=None):
     st.title("Multi-City Control Center")
 
     st.caption(
-        "Static provider capabilities | Offline readiness"
+        "İzmir, Barcelona and Vienna · Provider catalog · No live polling"
     )
 
     st.warning(
