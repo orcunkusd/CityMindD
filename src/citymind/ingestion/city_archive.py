@@ -40,9 +40,9 @@ def normalize(document, now):
             raise ValueError("Station mismatch")
         seen.add(station)
         sensors.add(sensor)
-        instrument, = [s for s in loc["sensors"] if s["id"] == sensor]
+        instrument, = [s for s in loc["sensors"] if type(s["id"]) is int and s["id"] == sensor]
         _parameter(instrument)
-        license_row, = [lic for lic in loc["licenses"] if lic["id"] == license_id]
+        license_row, = [lic for lic in loc["licenses"] if type(lic["id"]) is int and lic["id"] == license_id]
         retrieved = parse_utc_datetime(entry["retrieved"])
         batch = entry["measurements"]
         if retrieved > now or type(batch) is not list or not 1 <= len(batch) <= 1440:
@@ -53,7 +53,7 @@ def normalize(document, now):
             end = datetime.fromisoformat(stamp)
             if (stamp in unique or end.minute or end.second or end.microsecond
                     or (end - timedelta(hours=1)).date() < date.fromisoformat(license_row["dateFrom"])
-                    or license_row["dateTo"] and end.date() >= date.fromisoformat(license_row["dateTo"])):
+                    or license_row["dateTo"] is not None and end.date() >= date.fromisoformat(license_row["dateTo"])):
                 raise ValueError("Duplicate, off-grid or unlicensed period")
             unique.add(stamp)
             rows.append(dict(city=city, station=str(station), latitude=lat, longitude=lon, pollutant="PM2.5",

@@ -50,13 +50,26 @@ def ingest():
         return dict(accepted=len(samples), inserted=db.total_changes)
 
 
-def history(limit, diagnostics=None):
+def history(limit, diagnostics=None, sources=None):
     from citymind.api.services.measurements import read_cache
     rows = {}
     samples = read_cache(3000, diagnostics=diagnostics)
     if DB.exists() or DB.is_symlink():
         with connection() as db:
             db.execute("BEGIN")
+            if sources is not None and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='snapshot_source'").fetchone():
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='snapshot_attribution'").fetchone():
+                    attribution = "LEFT JOIN snapshot_attribution a ON a.station_hash=s.station_hash"
+                    name = "a.provider_name"
+                else:
+                    attribution, name = "", "NULL"
+                for stamp, provider, license_id, lat, lon, acquired, label in db.execute(
+                        f"""SELECT s.utc, s.provider, s.license, s.latitude, s.longitude, s.refreshed, {name}
+                        FROM snapshot_source s JOIN pm25 p ON p.utc=s.utc {attribution}
+                        WHERE s.unit='µg/m³' AND s.period='01:00:00' ORDER BY s.utc DESC LIMIT ?""", (limit,)):
+                    sources[stamp] = dict(provider=provider, license=license_id, latitude=lat, longitude=lon,
+                                          acquired=acquired, attribution=label, period="1h")
             for stamp, value in db.execute("SELECT utc,value FROM pm25 ORDER BY utc DESC LIMIT ?", (limit,)):
                 sample = StoredMeasurement(measured_at=stamp, value=value)
                 canonical = sample.measured_at.astimezone(timezone.utc).isoformat(timespec="microseconds")

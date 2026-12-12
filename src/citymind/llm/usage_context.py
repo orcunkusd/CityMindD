@@ -8,6 +8,7 @@ from citymind.llm.pricing import estimate_cost_usd
 
 
 advisory_usage = ContextVar("advisory_usage", default=None)
+strict_receipt = ContextVar("require_groq_receipt", default=False)
 
 _active_usage = ContextVar(
     "citymind_llm_usage",

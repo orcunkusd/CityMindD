@@ -32,11 +32,12 @@ def private_environment():
     return dict(PATH="/usr/bin:/bin", HOME=str(Path.home()), LC_ALL="C.UTF-8",
                 PYTHON_DOTENV_DISABLED="1", PYTHONDONTWRITEBYTECODE="1",
                 HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", ANONYMIZED_TELEMETRY="False",
+                ORT_DISABLE_TELEMETRY="1",
                 OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", STREAMLIT_BROWSER_GATHER_USAGE_STATS="false")
 
 
-def start(folder, local_ai=None):
-    """Supervise only this invocation's local, provider-disabled children."""
+def start(folder, local_ai=None, groq_once=False):
+    """Supervise local children. Only an explicit one-shot launch may pass Groq to the API."""
     import httpx
 
     children = []
@@ -50,6 +51,9 @@ def start(folder, local_ai=None):
     signal.signal(signal.SIGINT, stop)
     cmd = [sys.executable, "-B", str(ROOT / "scripts/workspace.py")]
     env = private_environment()
+    if groq_once and (not local_ai or not os.getenv("GROQ_API_KEY")
+                      or os.getenv("CITYMIND_GROQ_ONCE") != "approved-free-snapshot-once"):
+        raise SystemExit("Missing one-shot authorization, credential or local AI profile")
     for port in (8000, 8501):
         with socket.socket() as check:
             check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -67,10 +71,17 @@ def start(folder, local_ai=None):
                         if assets.stat().st_uid != os.getuid() or assets.stat().st_mode & 0o077:
                             raise SystemExit("Local AI directory must be private")
                         child_env.update(CITYMIND_E5_DIR=str(assets / "e5"),
+                                         CITYMIND_LOCAL_OTEL="1",
                                          CITYMIND_CURATED_INDEX=str(assets / "curated"),
                                          CITYMIND_TEXT_RAIL="nemo", DO_NOT_TRACK="1",
                                          CITYMIND_PYRIT_RECEIPT=str(assets / "pyrit.json"),
                                          NEMO_GUARDRAILS_NO_USAGE_STATS="1")
+                        if groq_once:
+                            child_env.update(GROQ_API_KEY=os.environ["GROQ_API_KEY"],
+                                             CITYMIND_GROQ_ONCE="approved-free-snapshot-once",
+                                             LLM_ENABLED="true", LLM_PROVIDER="groq",
+                                             LLM_MODEL="openai/gpt-oss-120b", LLM_MAX_OUTPUT_TOKENS="256",
+                                             LLM_TIMEOUT_SECONDS="15", CITYMIND_MAX_LLM_CALLS="1")
                     pin = "CITYMIND_APPROVED_CITY_ARCHIVE_SHA256"
                     if os.environ.get(pin):
                         child_env[pin] = os.environ[pin]
@@ -111,23 +122,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["start", "init", "api", "dashboard", "demo", "investigate", "ingest", "doctor"])
     parser.add_argument("--local-ai", type=Path, help="Private directory containing e5 and curated")
+    parser.add_argument("--groq-once", action="store_true", help="Require a verified smoke and separate consent")
     parser.add_argument("--value", type=float)
     parser.add_argument("--measured-at")
     parser.add_argument("--cycles", type=int, choices=range(1, 25), default=1)
     parser.add_argument("--profile", choices=["offline", "mcp", "groq"], default="offline")
     args = parser.parse_args()
+    if args.groq_once and args.command != "start":
+        parser.error("--groq-once is for supervised startup only")
     os.umask(0o077)
     os.chdir(ROOT)
     if args.command == "demo":
         clean = private_environment()
         os.environ.clear()
         os.environ.update(clean)
-    os.environ.update(PYTHONPATH=str(ROOT / "src"), PYTHON_DOTENV_DISABLED="1",
+    os.environ.update(PYTHONPATH=str(ROOT / "src"), PYTHON_DOTENV_DISABLED="1", ORT_DISABLE_TELEMETRY="1",
                       STREAMLIT_BROWSER_GATHER_USAGE_STATS="false", PYTHONDONTWRITEBYTECODE="1")
     folder = Path.home() / ".citymind-local"
     keys = ("CITYMIND_API_VIEWER_KEY", "CITYMIND_API_OPERATOR_KEY", "CITYMIND_WORKSPACE_PASSWORD")
     if args.command == "start":
-        return start(folder, args.local_ai)
+        return start(folder, args.local_ai, args.groq_once)
     if args.command == "doctor":
         import shutil
         from importlib.util import find_spec
@@ -195,6 +209,7 @@ def main():
         return
     if args.command == "api":
         os.environ["CITYMIND_API_INVESTIGATIONS_ENABLED"] = "true"
+        os.environ.pop("CITYMIND_LOCAL_AI_PROBED", None)
         if os.getenv("CITYMIND_E5_DIR"):
             sys.path.insert(0, str(ROOT / "src"))
             from citymind.agents.assessment import knowledge, embedding_provider
@@ -205,6 +220,11 @@ def main():
             if not index.exists():
                 index_knowledge_base(embedding_provider(os.environ["CITYMIND_E5_DIR"]), index)
             knowledge("stale")
+            os.environ["CITYMIND_LOCAL_AI_PROBED"] = "1"
+            if os.getenv("CITYMIND_GROQ_ONCE"):
+                from citymind.agents.grounded import available
+                if not available():
+                    raise SystemExit("No usable Groq smoke receipt or authorization")
             print("Local E5, curated retrieval and guardrail startup probe passed", flush=True)
         Path("data").mkdir(exist_ok=True)
         cmd = ["uvicorn", "citymind.main:app", "--host", "127.0.0.1", "--port", "8000"]

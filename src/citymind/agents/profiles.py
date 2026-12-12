@@ -17,8 +17,9 @@ async def run(profile, measurement):
         references = []
         started = monotonic()
         stack.callback(rails.active.reset, rails.active.set(True))
+        grounded = profile == "groq" and os.getenv("CITYMIND_GROQ_ONCE") == "approved-free-snapshot-once"
         with stage("assemble graph"):
-            if profile == "mcp":
+            if profile == "mcp" or grounded:
                 from citymind.agents.mcp_graph import build_citymind_mcp_graph
                 graph = build_citymind_mcp_graph()
             elif profile == "groq" and os.getenv("CITYMIND_ALLOW_LIVE_ADVISORY") == "true":
@@ -55,13 +56,18 @@ async def run(profile, measurement):
         output["severity"] = assessment.get("severity", "unknown")
         output["correlation_id"] = active_runtime.get().correlation_id
         output["retrieved_references"] = references
-        if profile == "mcp":
+        if profile == "mcp" or grounded:
             from citymind.agents.assessment import assess
-            output["assessment"], curated = await run_sync(assess, measurement, output["severity"], output["freshness"])
+            def on_verified(facts, refs):
+                from citymind.agents.grounded import synthesize
+                output.update(synthesize(facts, refs, output["severity"], output["freshness"]))
+
+            output["assessment"], curated = await run_sync(
+                assess, measurement, output["severity"], output["freshness"], on_verified if grounded else None)
             references.extend(curated)
             output["tool_status"] = ("unavailable" if output["freshness"] == "unavailable"
                                      else "validated")
-        if profile == "groq" and state.get("llm_status") == "completed":
+        if profile == "groq" and not grounded and state.get("llm_status") == "completed":
             from citymind.llm.schemas import InvestigationOutput
             analysis = InvestigationOutput.model_validate(state["llm_investigation"])
             if references:
@@ -76,6 +82,11 @@ async def run(profile, measurement):
             "semantic_references": len(references),
             **{name: counters[name] for name in ("agent_steps", "tool_calls", "llm_calls", "retries")},
         }
+        if grounded:
+            if "model_stop" in output:
+                output["execution"]["model_stop"] = output["model_stop"]
+            if "advisory_only" in output:
+                output["execution"]["model_advice"] = output["advisory_only"]
         if usage:
             if all(model == "openai/gpt-oss-120b" for model, _ in usage):
                 output["execution"]["model"] = "openai/gpt-oss-120b"

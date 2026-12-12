@@ -28,6 +28,8 @@ This starts the API on loopback port 8000 and the dashboard on 8501. On first us
 
 The operational workspace starts empty without a permitted local archive. Air Quality can import an approved OpenAQ cache with explicit operator confirmation. In AI Investigations select a reading, choose offline or local mcp, enter the separate CITYMIND_API_OPERATOR_KEY in the password field and confirm. Inspect history and references before marking an advisory reviewed, then acknowledged. No action is sent. Groq and live polling remain disabled.
 
+See [controlled provider sessions](docs/LIVE_ACTIVATION.md) for the separately authorized İzmir worker, Groq verification and one-shot advisory. Account checks and rights remain outstanding.
+
 ## Explore populated data
 
 Run this in a separate terminal. Forward only port **8503 privately** for this process. No password is required for synthetic mode.

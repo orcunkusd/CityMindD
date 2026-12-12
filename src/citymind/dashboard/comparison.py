@@ -34,9 +34,6 @@ def render(rows, demo):
         available = list(frame.city.unique())
         cities = st.multiselect("Archive cities", available, default=available)
         frame = frame[frame.city.isin(cities)]
-        for city in REGIONS:
-            if city not in available:
-                st.caption(city + " · No approved observations")
     if frame.empty:
         st.info("Choose at least one city.")
         return

@@ -18,10 +18,12 @@ def render(client):
         info = client.cache_status
         if run := info.get("snapshot"):
             st.caption(f"Last successful v3 snapshot {run['refreshed']} · {run['accepted']} validated · "
-                       f"{run['inserted']} new · {run['pages']} pages · Hourly PM2.5")
+                       f"{run['inserted']} new · {run['pages']} pages · Latest hour ending {run['latest']}")
         if worker := info.get("worker"):
             st.caption(f"Last worker attempt {worker['attempted']} · {worker['outcome'].replace('_', ' ')}")
-        st.caption("OpenAQ · Station 2946 / Sensor 2078778 · Local files only · Remote health unknown")
+        else:
+            st.caption("No worker attempt recorded. Import reads an approved local cache and never calls OpenAQ.")
+        st.caption("OpenAQ · Station 2946 / Sensor 2078778 · Remote health unknown between requests")
         if info["files"] != info["usable_files"] or info["validated"] != info["examined"]:
             st.warning("Some cached files or readings failed validation. Inspect local provider diagnostics.")
         if info["truncated"]:
@@ -35,6 +37,9 @@ def render(client):
     latest_row = frame.iloc[0]
     end = latest_row.measured_at
     st.caption(f"{len(frame)} samples · Through {end} · {latest_row.source} · License {latest_row.license}")
+    if not client.synthetic and latest_row.source == "OpenAQ v3":
+        st.text(f"OpenAQ · Provider {latest_row.provider} · {latest_row.attribution or 'Name unavailable'}")
+        st.caption(f"Hourly PM2.5 · {latest_row.latitude}° N, {latest_row.longitude}° E · Acquired {latest_row.acquired}")
     cards = st.columns(3)
     cards[0].metric("Stations in view", int(frame.station.nunique()))
     cards[1].metric("Maximum µg/m³", f"{frame.value.max():.2f}")

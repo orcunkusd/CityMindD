@@ -42,6 +42,13 @@ def render(client):
 
     records = result.get("incidents", [])
 
+    if not records and not client.synthetic:
+        if not client.measurements(limit=1)["measurements"]:
+            st.metric("Incidents assessed", "—")
+            st.warning("No observations or incident records. Incident assessment is unavailable.")
+            return
+        st.info("Zero recorded incidents. Anomaly flags and operator investigations are separate.")
+
     columns = st.columns(4)
 
     columns[0].metric(

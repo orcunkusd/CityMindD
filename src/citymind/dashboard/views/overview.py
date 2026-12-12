@@ -9,7 +9,7 @@ from citymind.ingestion.data_quality import check_measurement_freshness
 
 def render(client):
     st.title("Environmental overview")
-    st.caption(f"{client.city}  ·  " + ("Synthetic observations" if client.synthetic else "OpenAQ archive · Remote status unknown"))
+    st.caption(f"{client.city}  ·  " + ("Synthetic observations" if client.synthetic else "OpenAQ archive · PM2.5"))
     frame = observations(client, overview=True)
     incidents = client.incidents()["incidents"]
     runs = client.investigations(5)["investigations"]
@@ -18,7 +18,7 @@ def render(client):
     cols[0].metric("Latest µg/m³", "—" if empty else f"{frame.value.iloc[0]:.1f}")
     cols[1].metric("Samples", len(frame))
     cols[2].metric("Peak µg/m³", "—" if empty else f"{frame.value.max():.1f}")
-    cols[3].metric("Recent incidents", len(incidents))
+    cols[3].metric("Recent incidents", "—" if empty and not incidents else len(incidents))
     if not empty:
         stamp = frame.measured_at.iloc[0].isoformat()
         quality = check_measurement_freshness({"period": {"datetimeTo": {"utc": stamp}}},
@@ -33,7 +33,18 @@ def render(client):
             st.dataframe(frame, hide_index=True, height=260)
     else:
         st.warning("Risk unknown. No valid measurements in the archive or local OpenAQ cache.")
-        st.info("Use Air Quality to import an operator-approved local cache.")
+        st.info("Air Quality shows acquisition attempts and local imports. A connected backend can have an empty archive.")
+    if not client.synthetic:
+        info = client.cache_status
+        worker = info.get("worker") or {}
+        status = worker.get("outcome", "no recorded attempt").replace("_", " ")
+        profiles = info.get("profiles", [])
+        local = "E5 and NeMo startup checks passed" if info.get("local_ai_probe") else "No E5 or NeMo startup check"
+        st.subheader("Operational status")
+        st.caption(f"OpenAQ · {status.capitalize()} · Remote health unknown between requests")
+        st.caption(f"Local AI · {local} · MCP " + ("enabled" if "mcp" in profiles else "disabled"))
+        st.caption("Groq · " + ("One operator request available" if "groq" in profiles else "No live request enabled"))
+        st.caption("Viewer · Read only. Each operator command needs a separate key and confirmation.")
     if st.button("Explore readings" if not empty else "Open Air Quality"):
         open_page("Air Quality")
     st.caption("Workspace activity · PM2.5 across all dates")

@@ -25,6 +25,12 @@ class Reference(BaseModel):
     distance: float
 
 
+class ModelAdvice(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    citations: list[str] = Field(min_length=2, max_length=2)
+    recommendation: Literal["request_human_review", "request_additional_data", "continue_monitoring"]
+
+
 class Execution(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     reported_tokens: int | None = Field(default=None, ge=0)
@@ -32,6 +38,8 @@ class Execution(BaseModel):
     duration_ms: int = Field(ge=0)
     tool_status: Literal["validated", "skipped", "completed", "unavailable", "not_run"]
     model_status: Literal["completed", "unavailable", "not_run"]
+    model_stop: Literal["evidence_gap", "timeout", "rate_limit", "rejected_or_unavailable"] | None = None
+    model_advice: ModelAdvice | None = None
     semantic_references: int = Field(ge=0, le=5)
     agent_steps: int = Field(ge=0)
     tool_calls: int = Field(ge=0)
@@ -59,6 +67,16 @@ class Advisory(BaseModel):
 
     @model_validator(mode="after")
     def bind_measurement(self):
+        run = self.execution
+        if run and run.model_advice:
+            source, policy = run.model_advice.citations
+            if (self.profile != "groq" or run.model_status != "completed" or run.model_stop is not None
+                    or run.llm_calls != 1 or not run.reported_tokens or not run.model or run.tool_status != "validated"
+                    or self.freshness != "fresh" or not self.assessment or self.assessment.missing_hours
+                    or source != "citymind:openaq:2946:2078778" or not policy.startswith("citymind:policy:")
+                    or not any(ref.source_type == "knowledge" and ref.source_reference == policy for ref in self.references)
+                    or self.severity != "normal" and run.model_advice.recommendation == "continue_monitoring"):
+                raise ValueError("Unbound model disposition")
         if self.assessment and self.assessment.observations:
             current = self.assessment.observations[0]
             if (self.origin == "operator" or current.value != self.sample.value

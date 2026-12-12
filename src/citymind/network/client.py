@@ -281,6 +281,9 @@ class SecureHTTPClient:
                         if len(media) != 1 or media[0].split(";", 1)[0].strip().lower() != "application/json":
                             raise NetworkRequestFailed()
                     return response
+                # The snapshot worker has no authority to probe the next quota window.
+                if type(params) is Window and response.status_code == 429:
+                    raise NetworkRequestFailed()
                 if not is_retryable_status(response.status_code):
                     raise NetworkRequestFailed()
                 retry_after = response.headers.get("Retry-After")

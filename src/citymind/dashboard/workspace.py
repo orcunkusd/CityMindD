@@ -52,7 +52,7 @@ def render(client=None):
             client = Scenario(city, st.session_state.get("selected_" + city))
         else:
             st.caption("İzmir · PM2.5")
-            st.caption("Local archive · No live connection")
+            st.caption("Local archive · No automatic polling")
             st.button("↻ Reload workspace", width="stretch")
     if demo:
         st.warning("SYNTHETIC DEMO · " + client.city + " · January 2026 UTC · No operational access")

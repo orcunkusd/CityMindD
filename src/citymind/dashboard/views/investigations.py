@@ -33,9 +33,14 @@ def review_queue(client):
             st.caption(f"Graph and setup · {execution['duration_ms']} ms · Tool {humanize(execution['tool_status'])}"
                        f" · Model {humanize(execution['model_status'])} · {execution['retries']} retries")
             with st.expander("Execution counters"):
-                st.dataframe([execution], hide_index=True)
+                st.dataframe([{k: v for k, v in execution.items() if k != "model_advice"}], hide_index=True)
             if execution.get("model"):
                 st.caption(f"Groq · {execution['model']} · Reported tokens {execution.get('reported_tokens', 'unknown')}")
+            if advice := execution.get("model_advice"):
+                st.write("Model suggestion · " + humanize(advice["recommendation"]))
+                st.caption("Model citations · " + " · ".join(advice["citations"]))
+            elif reason := execution.get("model_stop"):
+                st.caption("No model advice · " + humanize(reason))
         if assessment := run.get("assessment"):
             cards = st.columns(3)
             cards[0].metric("Evidence rounds", assessment["rounds"])
@@ -118,7 +123,8 @@ def render(client):
             body = dict(zip(("value", "measured_at"), choice))
             profile = st.selectbox("Execution profile", client.profiles)
             if profile == "groq":
-                st.warning("Advisory only. Requires separate server authorization. Groq may send data externally.")
+                st.warning("One Groq request. Sends a validated OpenAQ reading, timestamp, station and sensor IDs, "
+                           "window summary and one policy excerpt. Incomplete or stale evidence blocks inference.")
             command(client, profile, "Run " + profile + " investigation", body)
         else:
             st.caption("Import an approved PM2.5 sample to enable investigation submission.")
@@ -163,10 +169,8 @@ def render(client):
             "a local investigation has been completed.",
         )
 
-        st.info(
-            "Viewer mode. "
-            "Live actions are disabled."
-        )
+        st.info("Viewer access is read only. Confirm individual operator commands above. "
+                "External actions and live alerts remain disabled.")
 
         return
 

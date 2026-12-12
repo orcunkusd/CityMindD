@@ -272,12 +272,19 @@ class GroqProvider:
 
         from citymind.llm.usage_context import (
             record_generation_usage,
+            strict_receipt,
         )
 
         if budget is not None:
             budget.ensure_active()
         if monotonic() >= deadline:
             raise LLMTimeoutError("Groq request timed out")
+        if strict_receipt.get() and (
+            getattr(response, "model", None) != self._config.model
+            or usage is None or not usage.input_tokens
+            or not 1 <= usage.output_tokens <= self._config.max_output_tokens
+        ):
+            raise LLMResponseError("Missing or incompatible provider receipt")
 
         record_generation_usage(
             provider="groq",

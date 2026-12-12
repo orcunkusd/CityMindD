@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 
-from citymind.observability.advisory import stage
+from citymind.observability.advisory import stage, workflow_trace
 from citymind.api.correlation import recent_http
 from citymind.api.routers.incidents import incident_detail
 from citymind.api.routers.investigations import _execution_slot
@@ -20,6 +20,19 @@ router = APIRouter(prefix="/workspace")
 operator = [Depends(require_operator)]
 
 
+def available_profiles():
+    if os.getenv("CITYMIND_API_INVESTIGATIONS_ENABLED") != "true":
+        return []
+    profiles = ["offline"]
+    if os.getenv("CITYMIND_API_ADVISORY_PROFILE") == "mcp":
+        profiles.append("mcp")
+        if os.getenv("CITYMIND_GROQ_ONCE") == "approved-free-snapshot-once":
+            from citymind.agents.grounded import available
+            if available():
+                profiles.append("groq")
+    return profiles
+
+
 @router.get("/history")
 def archive_history(kind: Literal["measurements", "advisories", "cities"] = "measurements"):
     try:
@@ -30,22 +43,17 @@ def archive_history(kind: Literal["measurements", "advisories", "cities"] = "mea
             except (TypeError, LookupError, AttributeError):
                 raise ValueError("Invalid city archive") from None
         if kind == "advisories":
-            profiles = []
-            if os.getenv("CITYMIND_API_INVESTIGATIONS_ENABLED") == "true":
-                profiles.append("offline")
-                configured = os.getenv("CITYMIND_API_ADVISORY_PROFILE")
-                if configured == "mcp":
-                    profiles.append("mcp")
-                if (configured == "groq" and os.getenv("CITYMIND_ALLOW_LIVE_ADVISORY") == "true"
-                        and os.getenv("LLM_ENABLED") == "true" and os.getenv("LLM_MODEL")
-                        and os.getenv("GROQ_API_KEY")):
-                    profiles.append("groq")
-            return {"runs": advisories.summaries(), "profiles": profiles}
+            return {"runs": advisories.summaries(), "profiles": available_profiles()}
         diagnostics = {}
         from citymind.ingestion.snapshot import status, worker_status
         diagnostics["snapshot"] = status()
         diagnostics["worker"] = worker_status()
-        return {"measurements": history(3000, diagnostics), "cache": diagnostics}
+        diagnostics["profiles"] = available_profiles()
+        diagnostics["local_ai_probe"] = os.getenv("CITYMIND_LOCAL_AI_PROBED") == "1"
+        sources = {}
+        samples = history(3000, diagnostics, sources)
+        return {"measurements": [dict(row.model_dump(), snapshot=sources.get(
+            row.measured_at.isoformat(timespec="microseconds"))) for row in samples], "cache": diagnostics}
     except (ValueError, OverflowError, sqlite3.Error, OSError):
         raise HTTPException(503, "Archive unavailable or conflicting") from None
 
@@ -99,23 +107,26 @@ def transition(stage: Literal["reviewed", "acknowledged"], identifier: int = Pat
 @router.post("/advisory/{profile}", dependencies=operator)
 async def advisory(profile: Literal["mcp", "groq"], measurement: PM25Measurement):
     from citymind.agents.profiles import run
-    if (os.getenv("CITYMIND_API_INVESTIGATIONS_ENABLED") != "true"
-            or os.getenv("CITYMIND_API_ADVISORY_PROFILE") != profile):
+    if profile not in available_profiles():
         raise HTTPException(403, "Profile disabled")
     if not _execution_slot.acquire(blocking=False):
         raise HTTPException(429, "Investigation busy")
     try:
         from anyio.to_thread import run_sync
         from citymind.runtime.context import operation_scope
-        with operation_scope() as budget:
+        with operation_scope() as budget, workflow_trace():
             with stage("validate sample"):
                 origin = await run_sync(advisories.provenance, measurement)
+                if profile == "groq" and origin == "operator":
+                    raise HTTPException(409, "Snapshot required")
             budget.ensure_active()
             result = await run(profile, measurement)
             with stage("store advisory"):
                 result["review"] = await run_sync(advisories.record, profile, measurement, result,
                                                   active_request_id.get(), origin)
             return result
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(503, "Advisory unavailable") from None
     finally:

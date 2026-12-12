@@ -35,6 +35,7 @@ class ONNXEmbeddingProvider:
         )
 
         try:
+            ort.disable_telemetry_events()
             self._tokenizer = Tokenizer.from_file(
                 str(tokenizer_path)
             )

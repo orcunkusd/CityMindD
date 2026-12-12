@@ -37,7 +37,7 @@ The local MCP workflow checks the tool result and retains deterministic severity
 
 [OpenAQ](data_sources.md) remains a separately approved job. The worker locks a single process, checks the previous attempt across restarts, and stops on a failed cycle. Stop with Ctrl+C and remove the activation setting. Check the last attempt and committed watermark separately on Air Quality. No scheduled launch. Public limits are ceilings, never proof of free account rights.
 
-Only after independent confirmation of the free account, model, privacy and egress scope, an isolated terminal with a securely injected Groq credential may run scripts/groq_smoke.py with PYTHONPATH=src, CITYMIND_GROQ_SMOKE=approved-free-synthetic-once, LLM_ENABLED=true, LLM_PROVIDER=groq, LLM_MODEL=openai/gpt-oss-120b, LLM_MAX_OUTPUT_TOKENS=512 and LLM_TIMEOUT_SECONDS=30. It sends a single synthetic request. A successful response must contain the exact reference, requested disposition and reported usage. Review before authorizing any operational disclosure. Remove the activation and secret after use. This procedure grants no activation authority.
+Use the [controlled provider procedure](LIVE_ACTIVATION.md) for verified account access. The smoke and optional advisory each have a separate allowance of one request, at most 256 output tokens, a 15-second deadline and zero retries. The normal launcher keeps both disabled.
 
 ## Reproduce the experiments
 

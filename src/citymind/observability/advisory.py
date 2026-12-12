@@ -1,6 +1,8 @@
 """Bounded current-process stage timings. Only typed fields cross this boundary."""
 from collections import deque
 from contextlib import contextmanager
+from functools import lru_cache
+import os
 from threading import Lock
 from time import monotonic_ns, time
 from uuid import UUID
@@ -16,6 +18,25 @@ _recent = deque(maxlen=512)
 _lock = Lock()
 
 
+@lru_cache(maxsize=1)
+def _local_tracer():
+    # Private provider, no processors or exporters, independent of global tracing configuration.
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.sampling import ALWAYS_ON
+    return TracerProvider(sampler=ALWAYS_ON, shutdown_on_exit=False).get_tracer("citymind.advisory")
+
+
+@contextmanager
+def workflow_trace():
+    if os.getenv("CITYMIND_LOCAL_OTEL") != "1":
+        yield
+        return
+    from opentelemetry.context import Context
+    with _local_tracer().start_as_current_span("citymind.workflow", context=Context(),
+                                               record_exception=False, set_status_on_exception=False):
+        yield
+
+
 def _id(value):
     return str(UUID(value)) if value is not None else None
 
@@ -28,6 +49,12 @@ def stage(name):
     ctx = active_runtime.get()
     request = _id(active_request_id.get())
     trace = _id(ctx.correlation_id if ctx else None)
+    span = None
+    identifiers = {}
+    if request and os.getenv("CITYMIND_LOCAL_OTEL") == "1":
+        span = _local_tracer().start_span("citymind.agent", attributes={"citymind.stage": name})
+        ids = span.get_span_context()
+        identifiers = dict(otel_trace=f"{ids.trace_id:032x}", otel_span=f"{ids.span_id:016x}")
     status = "interrupted"
     try:
         yield
@@ -36,10 +63,13 @@ def stage(name):
         status = "failed"
         raise
     finally:
+        if span is not None:
+            span.set_attribute("citymind.outcome", status)
+            span.end()
         if request:
             with _lock:
                 _recent.append(dict(timestamp=time(), request=request, trace=trace, stage=name, status=status,
-                                    duration_ms=round((monotonic_ns() - start) / 1e6, 3)))
+                                    duration_ms=round((monotonic_ns() - start) / 1e6, 3), **identifiers))
 
 
 def pyrit_summary():

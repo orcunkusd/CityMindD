@@ -147,7 +147,7 @@ class CityMindAPIClient:
         )
 
     def anomalies(self):
-        return self._get("/api/v1/anomalies")
+        return self._get("/api/v1/anomalies", {"limit": 100})
 
     def incidents(self, limit=20):
         return self._get(
@@ -212,9 +212,18 @@ class CityMindAPIClient:
         result = self._get("/api/v1/workspace/history")
         self.cache_status = result["cache"]
         rows = result["measurements"]
-        return [dict(city=self.city, station=str(row["station_id"]), pollutant=pollutant,
-                     source=row["source"], license="Unverified", unit=row["unit"],
-                     value=row["value"], measured_at=row["measured_at"]) for row in rows]
+        result = []
+        for row in rows:
+            origin = row.get("snapshot")
+            fields = dict(city=self.city, station=str(row["station_id"]), pollutant=pollutant,
+                          source=row["source"], unit=row["unit"], sensor=row["sensor_id"],
+                          value=row["value"], measured_at=row["measured_at"])
+            if origin:
+                fields.update(origin, license="ID " + str(origin["license"]), source="OpenAQ v3")
+            else:
+                fields.update(license="Unverified", source="Local OpenAQ cache")
+            result.append(fields)
+        return result
 
     def advisory_metrics(self):
         return self._get("/api/v1/workspace/requests", {"detail": "advisory"})

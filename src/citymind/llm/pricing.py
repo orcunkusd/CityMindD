@@ -17,9 +17,9 @@ class ModelPricing:
 
 MODEL_PRICING = MappingProxyType({
     ("groq", "openai/gpt-oss-120b"): ModelPricing(
-        input_per_million=Decimal("0.15"),
-        output_per_million=Decimal("0.60"),
-        verified_at="2026-12-02",
+        input_per_million=Decimal("0.33"),
+        output_per_million=Decimal("0.71"),
+        verified_at="2026-12-12",
         source="https://console.groq.com/docs/model/openai/gpt-oss-120b",
     ),
 })

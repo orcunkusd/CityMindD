@@ -32,13 +32,26 @@ def render(client=None):
         render_demo()
         return
     st.warning(
-        "Live provider access is not authorized "
-        "by this workspace."
+        "Comparison uses a separately approved station archive. No live municipal requests."
     )
 
     if client is not None:
         from citymind.dashboard.comparison import render as compare
-        compare(client.city_archive(), False)
+        from citymind.dashboard.api_client import DashboardAPIError
+        try:
+            rows = client.city_archive()
+        except DashboardAPIError as error:
+            st.error(f"Cannot verify the comparison archive. {error} Check its permissions, digest and source records.")
+        else:
+            present = {row["city"] for row in rows}
+            for name, reason in (
+                ("Izmir", "The operational snapshot is separate. Regional daily values cannot supply hourly PM2.5."),
+                ("Vienna", "Lumes station mapping, license and interval conventions remain unverified."),
+                ("Barcelona", "XVPCA station rights, hourly coverage and daylight-saving transitions remain unverified."),
+            ):
+                if name not in present:
+                    st.caption(f"{name} · No approved hourly archive for this city. {reason}")
+            compare(rows, False)
     catalog = city_catalog()
 
     for column, city in zip(st.columns(3), catalog):

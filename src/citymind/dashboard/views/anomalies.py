@@ -33,6 +33,11 @@ def render(client):
         for item in records
     )
 
+    samples = client.measurements()["measurements"]
+    if not samples:
+        st.metric("Observations available", 0)
+        st.warning("No observations to classify. Anomaly counts are unavailable.")
+        return
     columns = st.columns(3)
 
     columns[0].metric("Total anomalies", len(records))
@@ -44,11 +49,7 @@ def render(client):
         ["All", "high", "review"],
     )
 
-    samples = client.measurements()["measurements"]
     st.caption("Fixed prototype baseline · Review above 15, high above 35 µg/m³ · Latest 100 samples")
-    if not samples:
-        st.warning("No observations to classify.")
-        return
     frame = pd.DataFrame(samples)
     frame["measured_at"] = pd.to_datetime(frame.measured_at, utc=True, format="ISO8601")
     frame["review"] = 15

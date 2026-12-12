@@ -149,7 +149,7 @@ def knowledge(freshness):
     return sorted(hits.values(), key=lambda hit: hit["distance"])
 
 
-def assess(sample, severity, freshness):
+def assess(sample, severity, freshness, on_verified=None):
     from citymind.api.services.advisories import review_key, summaries
 
     def plan(state: State):
@@ -203,6 +203,8 @@ def assess(sample, severity, freshness):
                                     verification=state["verification"], trend=trend,
                                     previous_runs=previous, reviewed_runs=reviewed)
             rails.enforce("output", f"PM2.5 trend {trend}. Independent confirmation missing. Cause unknown.")
+            if on_verified is not None:
+                on_verified(assessment, state["references"])
             return dict(assessment=assessment)
 
     graph = StateGraph(State)
