@@ -16,6 +16,9 @@ def render(client):
     frame = observations(client)
     if not client.synthetic:
         info = client.cache_status
+        if run := info.get("snapshot"):
+            st.caption(f"Last successful v3 snapshot {run['refreshed']} · {run['accepted']} validated · "
+                       f"{run['inserted']} new · {run['pages']} pages · Hourly PM2.5")
         st.caption("OpenAQ · Station 2946 / Sensor 2078778 · Local files only · Remote health unknown")
         if info["files"] != info["usable_files"] or info["validated"] != info["examined"]:
             st.warning("Some cached files or readings failed validation. Inspect local provider diagnostics.")

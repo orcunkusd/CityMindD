@@ -18,3 +18,7 @@ Local access uses a server session with a 15 minute idle and one hour absolute l
 Browser rubric out of 100, target 90. Score each item only with corresponding evidence. Ten viewport pairs across two applications (five sizes each), 20 points for no clipping or page overflow, 15 for navigation and keyboard focus, 15 for type and contrast, 15 for visible title and primary metrics, 10 for labeled charts and data alternatives, 10 for usable filters and tables, 5 for session and empty states, 10 for Owner assessment of composition and brand. No score inferred from AppTest.
 
 Focused checks passed in /tmp/successor.mlMyUU43. Restored a missing pandas import and targeted Sign out by label after two failed checks. Added assertions for credential clearing, logout and pollutant continuity. Browser pixels still unverified.
+
+## P07
+
+The bounded profile supplements the legacy reader. Offline two-page replay, unit drift, missing sensor, license mismatch, inactive profile, oversized window and conflict tests passed. No provider credentials or entitlement established. Live identity, license and response compatibility BLOCKED. See data_sources.md.

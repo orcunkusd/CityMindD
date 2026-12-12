@@ -16,6 +16,7 @@ from citymind.audit.schemas import (
     AuditOutcome,
 )
 
+from citymind.network.openaq_window import Window
 from citymind.network.access import require_provider_access
 from citymind.network.bound_transport import (
     BoundConnectError,
@@ -106,6 +107,9 @@ def _authorize_request(provider, url, params, headers):
         allowed_headers = frozenset()
     else:
         approved = _GENERIC_REQUESTS.get((provider, parsed.path))
+        if provider == "openaq" and type(params) is Window:
+            params = params.params(parsed.path)
+            approved = tuple(params.items()), ResponseLimits(128 * 1024, preserve_retry_after=True)
         if approved is None or "?" in url:
             raise URLPolicyViolation()
         expected, limits = approved
