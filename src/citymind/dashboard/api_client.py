@@ -219,6 +219,9 @@ class CityMindAPIClient:
     def requests(self):
         return self._get("/api/v1/workspace/requests")["requests"]
 
+    def city_archive(self):
+        return self._get("/api/v1/workspace/history", {"kind": "cities"})["stations"]
+
     def advisory_history(self):
         return self._get("/api/v1/workspace/history", {"kind": "advisories"})["runs"]
 

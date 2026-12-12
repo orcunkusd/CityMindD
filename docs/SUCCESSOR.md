@@ -26,3 +26,7 @@ The bounded profile supplements the legacy reader. Offline two-page replay, unit
 ## P08 and security
 
 Focused run /tmp/successor.nWRqNqX9 passed after distinguishing incompatible detector versions from policy denials. The profile now requires a retrieved citation. In test_advisory_history.py the successful model double copies an actual supplied reference instead of returning the uncited phrase Historical record. All prior assertions remain. A new negative test rejects a fabricated citation and prevents inference on an injected document. The 16 local cases passed. No external scanner success inferred. See AI_SECURITY.md for pinned candidate decisions. Groq, ONNX, PyRIT and NeMo runtime verification remain blocked.
+
+## P09
+
+Multi-City now supports a pinned, permission-dependent local archive, station selection, a tile-free coordinate plot, geographic filtering, UTC gap reporting and prior-window comparison. It rejects mixed units, periods, pollutants and origins. Focused run /tmp/successor.UxyvLrgs passed including digest and geographic rejection. No actual city archive, station authentication or municipal activation established. Live city acceptance BLOCKED.

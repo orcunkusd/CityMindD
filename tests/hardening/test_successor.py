@@ -111,3 +111,56 @@ def test_retrieval_policy_precedes_inference(monkeypatch):
         assert len(calls) == 1
     finally:
         rails.active.reset(token)
+
+
+def test_calendar_gaps_and_mixed_units():
+    import pandas as pd
+    import pytest
+    from citymind.dashboard.comparison import align
+    rows = pd.DataFrame(dict(city=["Vienna", "Barcelona"], measured_at=pd.to_datetime(
+        ["2026-01-01T10:00Z", "2026-01-01T11:00Z"]), value=[0., 4.], unit="µg/m³", period="1h",
+        pollutant="PM2.5", source="Synthetic"))
+    current, previous = align(rows, 24)
+    assert previous.count().sum() == 0 and current.dropna().empty and current.Vienna.min() == 0.
+    for field in ("unit", "period", "source", "pollutant"):
+        invalid = rows.copy()
+        invalid.loc[1, field] = "unknown"
+        with pytest.raises(ValueError):
+            align(invalid, 24)
+
+
+def test_pinned_city_archive(tmp_path, monkeypatch):
+    import json
+    import hashlib
+    import pytest
+    from citymind.ingestion.city_archive import load
+    monkeypatch.chdir(tmp_path)
+    raw = tmp_path / "data/raw"
+    raw.mkdir(parents=True)
+    file = raw / "approved-city-archive.json"
+    parameter = dict(name="pm25", units="µg/m³")
+    loc = dict(id=10, sensors=[dict(id=20, parameter=parameter)], provider=dict(id=50),
+               timezone="Europe/Vienna", country=dict(code="AT"), isMobile=False,
+               coordinates=dict(latitude=48.2, longitude=16.3),
+               licenses=[dict(id=30, dateFrom="2024-01-01", dateTo=None)])
+    item = dict(parameter=parameter, value=2., coverage=dict(percentComplete=100),
+                period=dict(datetimeFrom=dict(utc="2025-01-01T00:00Z"), datetimeTo=dict(utc="2025-01-01T01:00Z"),
+                            interval="01:00:00"))
+    doc = dict(source="OpenAQ v3", stations=[dict(city="Vienna", location=loc, sensor=20, license=30,
+               retrieved="2025-01-02T00:00Z", measurements=[item])])
+    def pin():
+        file.write_text(json.dumps(doc))
+        file.chmod(0o600)
+        monkeypatch.setenv("CITYMIND_APPROVED_CITY_ARCHIVE_SHA256", hashlib.sha256(file.read_bytes()).hexdigest())
+    pin()
+    assert load()[0]["station"] == "10"
+    file.write_text("{}")
+    with pytest.raises(ValueError, match="Unapproved"):
+        load()
+    loc["coordinates"]["latitude"] = 0.
+    pin()
+    with pytest.raises(ValueError, match="Station"):
+        load()
+    monkeypatch.setenv("CITYMIND_OFFLINE_DEMO", "1")
+    with pytest.raises(PermissionError):
+        load()

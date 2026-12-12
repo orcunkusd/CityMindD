@@ -26,37 +26,19 @@ def render(client=None):
 
     if client is not None and client.synthetic:
         from citymind.dashboard.scenario import CENTRES, FACTORS, Scenario
-        from citymind.dashboard.views.overview import geography
+        from citymind.dashboard.comparison import render as compare
+        from citymind.dashboard.controls import selection
         cities = st.multiselect("Compare synthetic cities", list(CENTRES), default=list(CENTRES))
         if cities:
-            import pandas as pd
-            from zoneinfo import ZoneInfo
-            from citymind.dashboard.scenario import END
-            pollutant = st.selectbox("Compare pollutant", list(FACTORS))
-            hours = st.radio("Comparison window", [24, 168, 720], horizontal=True, format_func=lambda h: f"{h} h")
-            timeline = []
-            zones = {"Izmir": "Europe/Istanbul", "Barcelona": "Europe/Madrid", "Vienna": "Europe/Vienna"}
-            for name, card in zip(cities, st.columns(len(cities))):
-                rows = Scenario(name).series(pollutant)[:hours * 2:2]
-                mean = sum(row["value"] for row in rows) / len(rows)
-                card.metric(name, f"{rows[0]['value']:.2f}", f"{rows[0]['value'] - mean:+.2f} vs mean",
-                            delta_color="off")
-                card.caption(END.astimezone(ZoneInfo(zones[name])).strftime("%d %b %H:%M %Z"))
-                timeline.extend(rows)
-            st.caption("Station 1 in each simulated city · µg/m³ · Change from window mean · UTC trend")
-            frame = pd.DataFrame(timeline)
-            frame["measured_at"] = pd.to_datetime(frame.measured_at, utc=True)
-            st.line_chart(frame, x="measured_at", y="value", color="city", height=280)
-            geography(cities)
-            st.dataframe([dict(city=c, stations=2, pollutants=len(FACTORS),
-                               latest=Scenario(c).series()[0]["measured_at"],
-                               incidents=len(Scenario(c).incidents()["incidents"]),
-                               investigations=len(Scenario(c).investigations()["investigations"]))
-                          for c in cities], hide_index=True)
+            pollutant = selection(st, "Compare pollutant", list(FACTORS), "pollutant")
+            compare([dict(row, period="1h") for city in cities for row in Scenario(city).series(pollutant)], True)
         else:
             st.info("Choose at least one city to compare station histories.")
         render_demo()
         return
+    if client is not None:
+        from citymind.dashboard.comparison import render as compare
+        compare(client.city_archive(), False)
     catalog = city_catalog()
 
     for column, city in zip(st.columns(3), catalog):

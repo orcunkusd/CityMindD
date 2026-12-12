@@ -46,6 +46,9 @@ def start(folder):
                 child_env = dict(env)
                 if name == "api":
                     child_env["CITYMIND_API_ADVISORY_PROFILE"] = "mcp"
+                    pin = "CITYMIND_APPROVED_CITY_ARCHIVE_SHA256"
+                    if os.environ.get(pin):
+                        child_env[pin] = os.environ[pin]
                 children.append(subprocess.Popen(cmd + [name], env=child_env, start_new_session=True))
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:

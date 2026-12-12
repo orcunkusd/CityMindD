@@ -20,8 +20,14 @@ operator = [Depends(require_operator)]
 
 
 @router.get("/history")
-def archive_history(kind: Literal["measurements", "advisories"] = "measurements"):
+def archive_history(kind: Literal["measurements", "advisories", "cities"] = "measurements"):
     try:
+        if kind == "cities":
+            from citymind.ingestion.city_archive import load
+            try:
+                return {"stations": load()}
+            except (TypeError, LookupError, AttributeError):
+                raise ValueError("Invalid city archive") from None
         if kind == "advisories":
             return {"runs": advisories.summaries()}
         diagnostics = {}

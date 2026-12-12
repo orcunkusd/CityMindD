@@ -2,15 +2,9 @@
 import pandas as pd
 import streamlit as st
 
-from citymind.dashboard.scenario import END, Scenario
+from citymind.dashboard.scenario import END
 from citymind.dashboard.controls import observations, open_page
 from citymind.ingestion.data_quality import check_measurement_freshness
-
-
-def geography(cities):
-    stations = [row for city in cities for row in Scenario(city).series()[:2]]
-    st.scatter_chart(pd.DataFrame(stations), x="longitude", y="latitude", color="station", height=265)
-    st.caption("Station coordinates in degrees · Zoom and hover · Offline, no external map tiles")
 
 
 def render(client):
