@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/successor.XXXXXXXX)
 echo "$work"
 mkdir "$work/project" "$work/scratch"
-cp -r .streamlit src scripts tests "$work/project/"
+cp -r .streamlit src scripts tests docs requirements "$work/project/"
 venv=/workspaces/CityMind/.venv-multiprovider
 base=/home/codespace/.local/share/uv/python/cpython-3.12.3-linux-x86_64-gnu
 env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 timeout -k 5 300 bwrap --die-with-parent --unshare-user --unshare-net --unshare-pid --unshare-ipc \

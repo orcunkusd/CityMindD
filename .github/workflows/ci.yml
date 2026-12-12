@@ -28,6 +28,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Generate declared dependency SBOM
+        run: python3 -B scripts/target_sbom.py > "$RUNNER_TEMP/citymind-target.cdx.json"
+
       - name: Authenticate locked wheel profiles
         run: bash scripts/ci_verified_profiles.sh "$RUNNER_TEMP/citymind-locks"
 
@@ -62,6 +65,7 @@ jobs:
           name: citymind-offline-test-report
           path: |
             ${{ runner.temp }}/citymind-offline-inventory.txt
+            ${{ runner.temp }}/citymind-target.cdx.json
             ${{ runner.temp }}/citymind-offline-tests.xml
             ${{ runner.temp }}/citymind-hardening-tests.xml
           retention-days: 7

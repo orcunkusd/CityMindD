@@ -40,3 +40,7 @@ Keep local bounded metrics and existing OpenTelemetry instrumentation. Optional 
 ## MCP regression correction
 
 Private run /tmp/citymind-check.XSWjrvVn at 6cea5ac passed 5,048 ordinary cases and rejected the same placeholder in six process-lifecycle cases. In tests/unit/test_mcp_stdio_ownership.py the child now produces a schema-valid quality result and the parent checks the full deterministic contract and exact timestamp. Preserved all six identities, timeouts, cancellation, reaping and restart checks. Added an independent regression for rejection of the obsolete fixture. No production exception for test inputs.
+
+## P11
+
+The MCP fixture correction passed focused verification in /tmp/successor.jwc9A01n. The source review flags three historical digest-bound dynamic loads in the qualification harness. No changes or suppression to those checks. The new SBOM covers declared locked wheels and 16 Debian update targets. It cannot certify installed packages. CI adds generation and artifact collection. Browser script requires a separate approved Chromium and Playwright environment with isolated loopback. Production gates remain unchanged in PRIVATE_ENGINEERING.md.

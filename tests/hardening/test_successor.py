@@ -216,3 +216,31 @@ def test_mcp_placeholder_refused(monkeypatch):
     with pytest.raises(client.MCPInvalidResponseError):
         asyncio.run(client._call_tool_with_session(None, None, "check_measurement_quality",
                     {"value": 10., "measured_at": "2026-01-01T00:00:00+00:00"}))
+
+
+def test_release_triage_and_sbom():
+    from scripts.source_review import inspect_blob, inspect_source
+    from scripts.target_sbom import generate
+    from scripts.license_inventory import inventory
+    assert inspect_blob(b"API_KEY=" + b"X" * 36) == ["long assignment"]
+    assert inspect_blob(b"API_KEY=") == []
+    assert list(inspect_source(b"f(request, verify=False)")) == [(1, "unsafe flag")]
+    sbom = generate()
+    assert sbom == generate()
+    assert len(sbom["components"]) == len(inventory()) + 16
+    assert all(len(entry["hashes"][0]["content"]) == 64 for entry in sbom["components"])
+
+
+def test_dark_palette_contrast():
+    def luminance(rgb):
+        channels = [int(rgb[i:i+2], 16) / 255 for i in (0, 2, 4)]
+        linear = [v / 12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in channels]
+        return sum(a*b for a, b in zip(linear, (.2126, .7152, .0722)))
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    css = (root / "src/citymind/dashboard/ui.py").read_text() + (root / ".streamlit/config.toml").read_text()
+    for fg in ("E2E8F0", "94A3B8", "BACBDE", "5EEAD4"):
+        assert "#" + fg in css
+        for bg in ("080F1C", "111E2E", "0D1726"):
+            assert "#" + bg in css
+            assert (luminance(fg)+.05)/(luminance(bg)+.05) >= 4.5
