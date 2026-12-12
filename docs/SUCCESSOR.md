@@ -36,3 +36,7 @@ Multi-City now supports a pinned, permission-dependent local archive, station se
 The authenticated requests endpoint can return advisory stage timings, guardrail outcomes, peak process RSS, historical snapshot counts and a fresh synthetic policy evaluation. The local MCP test verified HTTP and trace joins, a tool decision and the persistence stage in /tmp/successor.g4KJG48W. Dashboard drill-through uses only the workflow UUID. Stage buffers retain 512 entries, policy retains 256. Restart clears both. No prompts, exception strings or raw tool output. Completion indicates stage return, not proof of good data. Timings overlap. Usage without provider samples displays unavailable. Historical development audit remains separate.
 
 Keep local bounded metrics and existing OpenTelemetry instrumentation. Optional Langfuse stays disabled. A self-hosted backend would add database retention, resource and isolation obligations without resolving a current evidence gap. No external trace exporter or fee entitlement verified.
+
+## MCP regression correction
+
+Private run /tmp/citymind-check.XSWjrvVn at 6cea5ac passed 5,048 ordinary cases and rejected the same placeholder in six process-lifecycle cases. In tests/unit/test_mcp_stdio_ownership.py the child now produces a schema-valid quality result and the parent checks the full deterministic contract and exact timestamp. Preserved all six identities, timeouts, cancellation, reaping and restart checks. Added an independent regression for rejection of the obsolete fixture. No production exception for test inputs.

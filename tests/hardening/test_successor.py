@@ -191,3 +191,28 @@ def test_stage_retention_and_redaction(tmp_path, monkeypatch):
             assert rows[-1]["status"] == "failed"
     finally:
         active_request_id.reset(token)
+
+
+def test_mcp_placeholder_refused(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    import pytest
+    from citymind.mcp import client
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            pass
+
+        async def initialize(self):
+            pass
+
+        async def call_tool(self, *args, **kwargs):
+            return SimpleNamespace(isError=False, structuredContent={"fixture": True}, content=[])
+
+    monkeypatch.setattr(client, "ClientSession", lambda *args: Session())
+    with pytest.raises(client.MCPInvalidResponseError):
+        asyncio.run(client._call_tool_with_session(None, None, "check_measurement_quality",
+                    {"value": 10., "measured_at": "2026-01-01T00:00:00+00:00"}))

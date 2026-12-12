@@ -13,6 +13,7 @@ from citymind.mcp import client
 stdio = importlib.import_module("mcp.client.stdio")
 CHILD = """
 import json
+from citymind.tools.measurement_quality import measurement_quality_tool
 import signal
 import sys
 
@@ -45,14 +46,18 @@ for line in sys.stdin:
             },
             "outputSchema": {
                 "type": "object",
-                "properties": {"fixture": {"const": True}},
-                "required": ["fixture"],
+                "properties": {"tool_name": {"const": "measurement_quality"}},
+                "required": ["tool_name", "data_status", "age_hours", "measured_at",
+                             "is_fresh", "eligible_for_live_evaluation"],
             },
         }]}
     elif method == "tools/call":
         if stage in {"tool", "stubborn"}:
             continue
-        result = {"content": [], "structuredContent": {"fixture": True}}
+        args = message["params"]["arguments"]
+        quality = measurement_quality_tool({"value": args["value"],
+                                            "period": {"datetimeTo": {"utc": args["measured_at"]}}})
+        result = {"content": [], "structuredContent": quality}
     else:
         continue
     print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}), flush=True)
@@ -108,6 +113,14 @@ def test_local_mcp_process_exit_and_reaping(tmp_path, monkeypatch, stage, interr
     monkeypatch.setattr(stdio, "_create_platform_compatible_process", observe_spawn)
     monkeypatch.setattr(client, "StdioServerParameters", local_parameters)
 
+    def assert_quality(result):
+        from citymind.tools.result_validation import validate_measurement_quality_result
+        expected = validate_measurement_quality_result(result, {
+            "value": 10., "period": {"datetimeTo": {"utc": "2026-01-01T00:00:00+00:00"}}
+        })
+        assert result["tool_name"] == "measurement_quality"
+        assert result["measured_at"] == expected["measured_at"]
+
     async def exercise():
         reached = asyncio.Event()
         phase = "initialize" if stage == "init" else "call_tool"
@@ -130,7 +143,7 @@ def test_local_mcp_process_exit_and_reaping(tmp_path, monkeypatch, stage, interr
         task = asyncio.create_task(call())
         try:
             if interrupt is None:
-                assert await asyncio.wait_for(task, 10) == {"fixture": True}
+                assert_quality(await asyncio.wait_for(task, 10))
             else:
                 await asyncio.wait_for(reached.wait(), 10)
                 if interrupt == "cancel":
@@ -147,13 +160,13 @@ def test_local_mcp_process_exit_and_reaping(tmp_path, monkeypatch, stage, interr
             if interrupt is not None:
                 # The same client entry point can start and reap another owned child.
                 parameters["stage"] = "normal"
-                assert await asyncio.wait_for(
+                assert_quality(await asyncio.wait_for(
                     client.call_citymind_mcp_tool(
                         "check_measurement_quality",
                         {"value": 10, "measured_at": "2026-01-01T00:00:00+00:00"},
                     ),
                     10,
-                ) == {"fixture": True}
+                ))
                 assert len(processes) == 2
                 assert_reaped(processes[-1], 0)
         finally:
