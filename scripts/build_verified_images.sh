@@ -127,7 +127,8 @@ for service in api dashboard; do
         "$output/$service-build.json" "$image_id" > "$output/$service-ancestry.json"
     if [[ $mode == acceptance ]]; then
         run=(docker run --rm --pull never --platform linux/amd64 --network none --read-only
-             --cap-drop ALL --security-opt no-new-privileges)
+             --cap-drop ALL --security-opt no-new-privileges --pids-limit 32
+             --memory 512m --memory-swap 512m --cpus 1)
         "${run[@]}" --entrypoint /bin/cat "$image_id" /usr/share/citymind/debian-closure.json \
             > "$output/$service-closure.json"
         "${run[@]}" --entrypoint /usr/bin/dpkg-query "$image_id" -W -f \
@@ -136,6 +137,29 @@ for service in api dashboard; do
             "$output/$service-dpkg.tsv"
     fi
 done
+
+# Inspect final installations only after both Debian inventories pass.
+if [[ $mode == acceptance ]]; then
+    install -m 0444 "$source/scripts/verify_supply_chain.py" "$scratch/inspect.py"
+    for service in api dashboard; do
+        read -r image_id _ < "$output/$service-image.txt"
+        if [[ $service == api ]]; then
+            directory=$api_profile
+            pin=$api_pin
+        else
+            directory=$dashboard_profile
+            pin=$dashboard_pin
+        fi
+        "${run[@]}" -i --mount "type=bind,src=$scratch/inspect.py,dst=/inspect.py,readonly" \
+            --entrypoint /usr/local/bin/python "$image_id" -ISB -c '
+import json, runpy, sys
+inspect = runpy.run_path("/inspect.py")
+document = inspect["installed_sbom"](sys.stdin.buffer.read(), *sys.argv[1:])
+print(json.dumps(document, sort_keys=True))
+' "$pin" "runtime-$service" "$image_id" < "$directory/wheel-manifest.json" > "$output/$service-installed.cdx.json"
+        test -s "$output/$service-installed.cdx.json"
+    done
+fi
 
 read -r api_image_id _ < "$output/api-image.txt"
 read -r dashboard_image_id _ < "$output/dashboard-image.txt"

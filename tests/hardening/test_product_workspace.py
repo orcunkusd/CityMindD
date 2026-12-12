@@ -118,3 +118,46 @@ def test_invalid_cache_diagnostics(tmp_path, monkeypatch):
     info = {}
     assert history(100, info) == []
     assert (info["files"], info["usable_files"], info["examined"], info["validated"]) == (2, 1, 1, 0)
+
+
+def test_archive_rejects_conflict_outside_page(tmp_path, monkeypatch):
+    stamp = "2026-01-01T10:00:00Z"
+    cache(tmp_path, monkeypatch, [(1., stamp, "µg/m³"), (3., "2026-01-02T10:00:00Z", "µg/m³")])
+    ingest()
+    cache(tmp_path, monkeypatch, [(2., stamp, "µg/m³")])
+    with pytest.raises(ValueError):
+        history(1)
+
+
+def test_archive_requires_private_file(tmp_path, monkeypatch):
+    cache(tmp_path, monkeypatch, [(1., "2026-01-01T10:00:00Z", "µg/m³")])
+    ingest()
+    db = tmp_path / "data/workspace.db"
+    db.chmod(0o644)
+    with pytest.raises(ValueError):
+        history(10)
+    db.unlink()
+    db.symlink_to(tmp_path / "absent")
+    with pytest.raises(ValueError):
+        history(10)
+
+
+def test_cache_ambiguous_source(tmp_path, monkeypatch):
+    cache(tmp_path, monkeypatch, [(1., "2026-01-01T10:00:00Z", "µg/m³")])
+    path = tmp_path / "data/raw/openaq_pm25_local.json"
+    path.write_text('{"source":"other",' + path.read_text()[1:])
+    assert history(1) == []
+
+
+def test_viewer_cannot_mutate_workspace(monkeypatch, tmp_path):
+    from citymind.main import app
+    from fastapi.testclient import TestClient
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CITYMIND_API_VIEWER_KEY", "a" * 64)
+    monkeypatch.setenv("CITYMIND_API_OPERATOR_KEY", "b" * 64)
+    with TestClient(app) as client:
+        for path in ["reviews/1/reviewed", "refresh", "advisory/mcp"]:
+            response = client.post("/api/v1/workspace/" + path, headers={"X-API-Key": "a" * 64},
+                                   json={"value": 1., "measured_at": "2026-01-01T10:00:00Z"})
+            assert response.status_code == 403
+    assert not (tmp_path / "data/workspace.db").exists()

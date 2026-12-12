@@ -40,3 +40,26 @@ def test_rebuild_secondary_index_from_restored_database(tmp_path):
         records = client.get_collection("citymind_incidents", embedding_function=None).get(
             ids=[f"incident-{key}"], include=["metadatas"])
         assert records["metadatas"][0]["incident_id"] == key
+
+
+@pytest.mark.parametrize("kind", ["directory", "hardlink"])
+def test_reject_aliased_databases(tmp_path, monkeypatch, kind):
+    from citymind.api.routers.health import readiness
+    from citymind.memory.database import initialize_database
+    from fastapi import Response
+
+    original = tmp_path / "original"
+    original.mkdir()
+    target = original / "incidents.db"
+    initialize_database(target)
+    alias = tmp_path / "alias"
+    if kind == "directory":
+        alias.symlink_to(original, target_is_directory=True)
+    else:
+        alias.mkdir()
+        (alias / target.name).hardlink_to(target)
+    monkeypatch.setenv("CITYMIND_DB_PATH", str(alias / target.name))
+    assert readiness(Response()).status == "not_ready"
+    with pytest.raises(ValueError):
+        copy_set(alias, tmp_path / "backup")
+    assert not (tmp_path / "backup").exists()

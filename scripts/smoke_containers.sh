@@ -5,6 +5,7 @@ set -euo pipefail
 repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 scratch=$(mktemp -d)
 export COMPOSE_PROJECT_NAME="citymind-smoke-$(openssl rand -hex 8)"
+export CITYMIND_WORKSPACE_PASSWORD="$(openssl rand -hex 32)"
 export CITYMIND_API_VIEWER_KEY="$(openssl rand -hex 32)"
 export CITYMIND_API_OPERATOR_KEY="$(openssl rand -hex 32)"
 
@@ -56,8 +57,10 @@ config = json.load(sys.stdin)
 assert config["ReadonlyRootfs"] and not config["Privileged"]
 assert {value.upper() for value in config["CapDrop"]} == {"ALL"}
 assert any(value.startswith("no-new-privileges") for value in config["SecurityOpt"])
-assert config["PidsLimit"] > 0
-'
+assert config["PidsLimit"] == (256 if sys.argv[1] == "api" else 128)
+assert config["Memory"] == config["MemorySwap"] == 2 * 1024**3
+assert config["NanoCpus"] == 2_000_000_000
+' "$service"
     "${compose[@]}" exec -T "$service" python - <<'PY'
 import errno
 import socket
@@ -113,8 +116,13 @@ from streamlit.testing.v1 import AppTest
 dashboard = Path("src/citymind/dashboard")
 workspace = AppTest.from_file(str(dashboard / "app.py"), default_timeout=30).run()
 assert not workspace.exception and not workspace.error
-assert any(item.value == "Backend connected" for item in workspace.success)
-assert any(item.label == "Measurements" for item in workspace.metric)
+assert not workspace.button
+workspace.text_input[0].set_value("wrong").run()
+assert not workspace.button and not workspace.exception
+workspace.text_input[0].set_value(os.environ["CITYMIND_WORKSPACE_PASSWORD"]).run()
+assert not workspace.exception and not workspace.error
+assert any(item.value == "Backend connected · Ready" for item in workspace.success)
+assert any(item.label == "Samples" and item.value == "0" for item in workspace.metric)
 
 for page in ("Air Quality", "Anomalies", "Incidents", "Investigations", "Observability", "Multi-City"):
     workspace.button(key=f"nav_{page}").click().run()
@@ -132,10 +140,11 @@ os.environ["CITYMIND_OFFLINE_DEMO"] = "1"
 demo = AppTest.from_file(demo_path, default_timeout=30).run()
 try:
     assert not demo.exception and not demo.error
-    demo.selectbox[0].set_value("barcelona")
-    demo.button[0].click().run()
+    demo.button(key="nav_Multi-City").click().run()
+    next(box for box in demo.selectbox if box.label == "Optional city").select("barcelona")
+    next(button for button in demo.button if button.label == "Activate offline city").click().run()
     assert not demo.exception and not demo.error
-    demo.button[2].click().run()
+    next(button for button in demo.button if button.label == "Run synthetic demonstration").click().run()
     assert not demo.exception and not demo.error
     result = demo.session_state["citymind_demo_result"]
     cities = {city["city_id"]: city for city in result["cities"]}

@@ -19,8 +19,12 @@ def _incident_database_ready(path: Path) -> bool:
     try:
         # A fresh data directory is valid. An existing database must support
         # the incident read path. Readiness never initializes or writes it.
+        if path.is_symlink() or path.parent.is_symlink():
+            return False
         if not path.exists():
-            return not path.is_symlink()
+            return True
+        if path.stat().st_nlink != 1:
+            return False
         if not path.is_file() or not os.access(path, os.R_OK | os.W_OK):
             return False
         with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.1)) as db:

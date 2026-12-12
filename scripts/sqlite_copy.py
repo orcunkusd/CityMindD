@@ -8,8 +8,10 @@ import sqlite3
 
 
 def copy_set(source, destination):
-    files = sorted(source.glob("*.db"))
-    if not files or any(path.is_symlink() or not path.is_file() for path in files):
+    if source.is_symlink() or not source.is_dir():
+        raise ValueError("Expected ordinary source directory")
+    files = sorted(path for path in source.iterdir() if path.name.endswith(".db"))
+    if not files or any(path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1 for path in files):
         raise ValueError("Expected ordinary SQLite databases")
     destination.mkdir(mode=0o700)
     for path in files:

@@ -97,3 +97,36 @@ def test_database_fractional_deadline():
     for now in (cutoff, cutoff.replace(microsecond=1), cutoff.replace(tzinfo=None)):
         with pytest.raises(ValueError):
             verify(metadata, now)
+
+
+def test_installed_sbom_binds_final_records(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from scripts import verify_supply_chain as supply
+
+    root = tmp_path / "venv"
+    site = root / "lib/python3.12/site-packages"
+    dist = site / "sample-1.dist-info"
+    dist.mkdir(parents=True)
+    metadata = dist / "METADATA"
+    metadata.write_bytes(b"Name: sample\nVersion: 1\n")
+    import base64
+    digest = base64.urlsafe_b64encode(hashlib.sha256(metadata.read_bytes()).digest()).decode().rstrip("=")
+    (dist / "RECORD").write_text(
+        f"{dist.name}/METADATA,sha256={digest},{metadata.stat().st_size}\n{dist.name}/RECORD,,\n")
+    raw = json.dumps(dict(profile="runtime-api", lock_sha256="b"*64, packages={
+        "sample": dict(version="1", filename="sample.whl", sha256="d"*64)})).encode()
+    pin = hashlib.sha256(raw).hexdigest()
+    image = "sha256:" + "a"*64
+    monkeypatch.setattr(supply, "Path", lambda path: root if path == "/opt/venv" else Path(path))
+    doc = supply.installed_sbom(raw, pin, "runtime-api", image)
+    props = {item["name"]: item["value"] for item in doc["metadata"]["properties"]}
+    assert props["citymind:oci-image:digest"] == image
+    assert len(props["citymind:installed-records:sha256"]) == 64
+    with pytest.raises(ValueError):
+        supply.installed_sbom(raw, "0"*64, "runtime-api", image)
+    with pytest.raises(ValueError):
+        supply.installed_sbom(raw, pin, "runtime-dashboard", image)
+    metadata.write_bytes(metadata.read_bytes() + b"\n")
+    with pytest.raises(ValueError):
+        supply.installed_sbom(raw, pin, "runtime-api", image)

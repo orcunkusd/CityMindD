@@ -271,6 +271,24 @@ def sbom(manifest, pin, image=None):
     }
 
 
+def installed_sbom(raw, pin, profile, image):
+    """Bind the final image inventory and RECORD verification to the selected wheels."""
+    require(hashlib.sha256(raw).hexdigest() == pin, "wheel manifest SHA-256 mismatch")
+    manifest = json.loads(raw, object_pairs_hook=unique)
+    require(manifest["profile"] == profile, "installed profile mismatch")
+    root = Path("/opt/venv")
+    site = root / "lib/python3.12/site-packages"
+    verify_install([site], manifest["packages"])
+    records = install_records(root, site)
+    require(len(records) == len(manifest["packages"]), "RECORD count differs from the wheel profile")
+    digest = hashlib.sha256(json.dumps(records, sort_keys=True, separators=(",", ":")).encode())
+    document = sbom(manifest, pin, image)
+    document["metadata"]["properties"].append({
+        "name": "citymind:installed-records:sha256", "value": digest.hexdigest(),
+    })
+    return document
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lock", required=True, type=Path)

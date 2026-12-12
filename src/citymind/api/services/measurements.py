@@ -32,10 +32,19 @@ def list_measurements(
     return read_cache(limit, directory)
 
 
+def _unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Ambiguous cache record")
+        result[key] = value
+    return result
+
+
 def read_cache(limit, directory=RAW_DIRECTORY, diagnostics=None):
     info = diagnostics if diagnostics is not None else {}
     info.update(files=0, usable_files=0, examined=0, validated=0, unique=0, truncated=False)
-    if directory.is_symlink() or not directory.is_dir():
+    if directory.parent.is_symlink() or directory.is_symlink() or not directory.is_dir():
         return []
 
     candidates = []
@@ -55,14 +64,15 @@ def read_cache(limit, directory=RAW_DIRECTORY, diagnostics=None):
                 continue
 
             with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
-                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                info_stat = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info_stat.st_mode) or info_stat.st_nlink != 1:
                     continue
                 content = stream.read(MAX_FILE_BYTES + 1)
 
             if len(content) > MAX_FILE_BYTES:
                 continue
 
-            document = json.loads(content)
+            document = json.loads(content, object_pairs_hook=_unique_fields)
 
             if not isinstance(document, dict):
                 continue
