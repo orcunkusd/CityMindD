@@ -3,7 +3,7 @@ import streamlit as st
 from citymind.dashboard.api_client import DashboardAPIError
 from citymind.dashboard.ui import footer
 from citymind.dashboard.views import (
-    overview, air_quality, anomalies, incidents, investigations, observability, multi_city,
+    overview, air_quality, anomalies, incidents, investigations, observability, multi_city, scientific_report,
 )
 
 
@@ -22,6 +22,7 @@ def render(client=None):
             "Observability": "◈  Observability",
             "Multi-City": "◎  Multi-City",
             "AI Engineering Lab": "◫  AI Engineering Lab",
+            "Scientific Report": "▤  Izmir Scientific Report",
         }
 
         def select_page(name):
@@ -65,6 +66,7 @@ def render(client=None):
         "Investigations": investigations.render,
         "Observability": observability.render,
         "Multi-City": multi_city.render,
+        "Scientific Report": scientific_report.render,
     }
 
     with st.spinner("Loading workspace…"):

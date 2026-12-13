@@ -31,6 +31,14 @@ def session(scope, cycles):
                    LLM_MAX_OUTPUT_TOKENS="256", LLM_TIMEOUT_SECONDS="15", CITYMIND_MAX_RUNTIME_SECONDS="15",
                    CITYMIND_MAX_LLM_CALLS="1", CITYMIND_MAX_TOTAL_TOKENS="6000", CITYMIND_MAX_RETRIES="0")
         return env, "GROQ_API_KEY", ["scripts/groq_smoke.py"]
+    if scope == "retrospective":
+        env.update(CITYMIND_GROQ_RETROSPECTIVE_ONCE="approved-free-izmir-retrospective-once",
+                   CITYMIND_TEXT_RAIL="nemo", LLM_PROVIDER="groq", LLM_ENABLED="true",
+                   LLM_MODEL="openai/gpt-oss-120b", LLM_MAX_OUTPUT_TOKENS="256",
+                   LLM_TIMEOUT_SECONDS="15", CITYMIND_MAX_RUNTIME_SECONDS="30",
+                   CITYMIND_MAX_LLM_CALLS="1", CITYMIND_MAX_TOTAL_TOKENS="6000",
+                   CITYMIND_MAX_RETRIES="0")
+        return env, "GROQ_API_KEY", ["-m", "citymind.agents.groq_retrospective"]
     if scope == "advisory":
         env["CITYMIND_GROQ_ONCE"] = "approved-free-snapshot-once"
         return env, "GROQ_API_KEY", ["scripts/workspace.py", "start", "--local-ai",
@@ -40,7 +48,7 @@ def session(scope, cycles):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scope", choices=("initial", "refresh", "smoke", "advisory"))
+    parser.add_argument("scope", choices=("initial", "refresh", "smoke", "advisory", "retrospective"))
     parser.add_argument("--cycles", type=int, choices=range(1, 5), default=1)
     parser.add_argument("--owner-approved-free", action="store_true", required=True)
     args = parser.parse_args()
