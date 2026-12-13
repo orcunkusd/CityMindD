@@ -64,29 +64,42 @@ The one-hour credential-bound receipt and single-use marker live in ~/.citymind-
 
 ## İzmir retrospective category selection
 
-**Blocked while `APPROVAL_SHA256` is unset.** This separate CLI uses Groq-assisted category selection. Local code renders the scientific text, figures, references and limitations. LangGraph runs only in the offline mock. The dashboard cannot initiate this request.
+Use this separate CLI from a clean, reviewed `successor/p07-p11` checkout descended from `08f559e4fc038267d4521f4f51643040aa3ac8d4`. Use the private runtime and terminal above, outside Demo. The dashboard remains offline for this workflow. Groq selects two categories for human review. CITYMIND renders the report locally.
 
-### Before reserving an attempt
+Check licensing, recipient processing rights, applicable terms, single free developer organization, Global ZDR, model access, quota and no paid fallback on the day of use. Stop on uncertainty. Owner consent cannot extend source rights. Inspect private markers first. A prior `groq-advisory-v1` blocks verification. Never run scopes concurrently or reuse a receipt for another purpose.
 
-1. Use a clean, trusted, independently reviewed revision. Confirm that applicable source licensing, provider terms and recipient processing rules permit this exact disclosure and local retention. Owner decisions cannot expand those rights. Stop on uncertainty. The existing private terms record alone is insufficient.
-2. Require a separate, current Owner decision covering transmission, recipient processing and inference for the named free Groq organization and pinned model, the stale CAMS retrospective exception, and local category and metadata retention. Review the exact instruction and evidence fields against the code. Require a private regular file at `~/.citymind-local/groq-retrospective-approval.md` owned by the operator, mode 0600, one link, 1–16,384 bytes. Pin its SHA-256 only in a separately reviewed revision. Check the decision window manually. The digest check verifies bytes only.
-3. Check account, quota, retention, data controls and no paid fallback on the day of use. Verify the private runtime and the baseline at `~/.citymind-local/reports/p12-4/izmir_analysis.json` against `BASELINE_SHA256`. The CLI revalidates the original archive, manifest and SQLite snapshot and compares the recomputed analysis before reservation. Only the fixed instruction and bounded summary are model inputs. The citation rail checks a local reference. The provider cannot supply citations.
-4. Check the private root for existing markers and reports before planning a new sequence. Stop and reconcile any previous attempt. Agree on ordering first. An existing `groq-advisory-v1` blocks retrospective verification. The retrospective leaves the smoke receipt available within its validity window. It grants no permission for another scope. Never run these workflows concurrently.
+### 1. Confirm scope locally
 
-### Separately authorized sequence
+Enter the same key at all three hidden prompts. This first command validates local evidence and asks you to type the displayed revision-specific confirmation. It makes no provider request.
 
-Use the project root, private runtime and umask above. Only after separate authorization for each step, run the synthetic smoke command above once. Check its result. Wait at least 61 seconds and complete retrospective verification before one hour elapses from smoke. Use the same key at the hidden prompt. Do not start the advisory launcher for this task.
+```bash
+"$P" -B scripts/provider_session.py authorize-retrospective --owner-approved-free
+```
+
+Confirm only the reviewed 710-byte projection and 391-byte instruction for one stale modeled retrospective. Use is limited to private, non-commercial research and education. No sharing, publication, upload, portfolio or job use. The private 0600 record `~/.citymind-local/groq-retrospective-authorization-v1.json` expires after two hours or at UTC midnight, whichever comes first. It cannot be overwritten. For an expired unused record, reconcile state first, preserve the old JSON under a different private name and repeat interactive confirmation. Never move or remove an attempt marker.
+
+HMAC-SHA-256 binds exact record bytes to the key, evidence, messages and implementation. Anyone controlling the account and key can reproduce it. This local control cannot prove identity, independent approval, account settings or code review. No signed document or per-decision commit is required.
+
+### 2. Obtain separate smoke authorization
+
+Only after explicit permission for the synthetic smoke, run once and check success.
+
+```bash
+"$P" -B scripts/provider_session.py smoke --owner-approved-free
+```
+
+### 3. Obtain separate retrospective authorization
+
+Only with explicit execution permission, a valid local record and the same key, wait at least 61 seconds after smoke and complete verification before one hour elapses. Run once.
 
 ```bash
 "$P" -B scripts/provider_session.py retrospective --owner-approved-free
 ```
 
-One retrospective request is allowed with zero retries, a 15-second provider timeout, 30-second workflow budget, 6,000 total tokens and 256 completion tokens. Hidden reasoning may exhaust the completion allowance despite the short category response. A successful smoke cannot guarantee completion.
+Each operation allows one call, zero retries, 256 completion tokens and a 15-second provider timeout. The retrospective has a 30-second workflow and 6,000-token budget. Hidden reasoning can exhaust the cap. The citation rail checks a local reference.
 
-### Reconciliation and private handling
+### Reconciliation and retention
 
-The CLI exclusively creates `~/.citymind-local/groq-retrospective-v1` (0600) and syncs the file and directory before provider access. Its model, request preparation UTC time and prompt SHA-256 identify the attempt. The marker alone cannot prove dispatch, billing or completion. Even an empty or incomplete marker requires reconciliation.
+Reservation spends the attempt. The durable 0600 `~/.citymind-local/groq-retrospective-v1` records model, UTC preparation time and prompt digest. Even a partial marker requires reconciliation. On failure stop, preserve markers, receipts and staging remnants privately and compare organization, time, model and usage with the console. Never reset or retry. A new attempt requires a new decision and reviewed procedure.
 
-On failure stop. Preserve the marker, any staging remnants and receipts privately. Never delete or reset a marker to retry. Check provider usage for the organization, model and time window even if local validation or PDF publication failed. Resolve discrepancies with the Owner. A new attempt requires a new decision and reviewed authorization procedure. Do not infer success from a missing report or zero local usage.
-
-On success check `calls=1 retries=0` and positive tokens. Verify `~/.citymind-local/groq-retrospective-report-v1/` is 0700 and `receipt.json` and `izmir_groq.pdf` are 0600. Compare the receipt mode, model, UTC time and prompt digest with the run and marker. Check the response digest format and reconcile token usage with the console. Parse the PDF strictly offline, verify live Groq and human-review labels on every page, absence of mock or simulated labels, attribution, rights notice and deterministic statistics. Keep all records private and outside Git. No publication, redistribution, upload or operational use.
+On success check one call, zero retries and positive tokens against console usage. Verify private `~/.citymind-local/groq-retrospective-report-v1/` (0700), `receipt.json` and `izmir_groq.pdf` (0600). Match mode, model, time and prompt digest to the run and marker. Check response digest format, parse the PDF strictly offline and verify live and human-review labels, attribution, rights notice and deterministic statistics. Remove the PDF, receipt and any report copies after 90 days from creation. The custodian manages deletion. Preserve replay markers beyond this period.

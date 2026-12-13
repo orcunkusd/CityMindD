@@ -5,9 +5,10 @@ import json
 import os
 from pathlib import Path
 import stat
+import sys
 from tempfile import TemporaryDirectory
 
-from citymind.agents import rails
+from citymind.agents import rails, retrospective_authorization as authorization
 from citymind.agents.scientific_retrospective import _projection, demo_response
 from citymind.bounded_json import decode
 from citymind.ingestion.model_rights import private_root, terms
@@ -18,8 +19,6 @@ from citymind.llm.usage_context import advisory_usage, strict_receipt
 from citymind.runtime.context import operation_scope
 from citymind.scientific.izmir_report import EXPECTED_SHA256, _render_pdf, analyze, validate_archive
 
-# Only a separately reviewed change may pin the Owner's explicit disclosure addendum.
-APPROVAL_SHA256 = None
 BASELINE = Path("reports/p12-4/izmir_analysis.json")
 BASELINE_SHA256 = "377d0893b1d7d1d64c836df9fd57c062d9035ec420bf1c50e534664d679f4c87"
 MARKER = "groq-retrospective-v1"
@@ -62,19 +61,6 @@ def simulated_pdf(analysis, rows, output):
     _render_pdf(analysis, rows, output, advisory)
 
 
-def _approval(root):
-    terms(root)
-    if not APPROVAL_SHA256:
-        raise PermissionError("No reviewed retrospective disclosure approval")
-    fd = os.open(root / "groq-retrospective-approval.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1
-                or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size <= 16384
-                or sha256(stream.read(16385)).hexdigest() != APPROVAL_SHA256):
-            raise PermissionError("Invalid retrospective disclosure approval")
-
-
 def _archive(root):
     folder = root / ("izmir-" + EXPECTED_SHA256)
     manifest, rows, validation = validate_archive(
@@ -111,6 +97,24 @@ def _reserve(root, prompt):
     return attempt
 
 
+def _prepare(root):
+    rights = terms(root)
+    if os.path.lexists(root / "groq-retrospective-report-v1") or os.path.lexists(root / MARKER):
+        raise FileExistsError("Reconcile prior retrospective")
+    analysis, rows = _archive(root)
+    prompt = json.dumps(_projection(analysis), sort_keys=True)
+    facts = authorization.binding(EXPECTED_SHA256, BASELINE_SHA256, rights, SYSTEM, prompt)
+    return analysis, rows, prompt, facts
+
+
+def authorize():
+    """Record a terminal decision only. Never reserve or dispatch a request."""
+    config = bounded_config()
+    root = private_root()
+    _, _, _, facts = _prepare(root)
+    authorization.confirm(root, config.api_key, facts)
+
+
 def _execute(budget):
     if os.getenv("CITYMIND_GROQ_RETROSPECTIVE_ONCE") != "approved-free-izmir-retrospective-once":
         raise PermissionError("Missing retrospective scope")
@@ -122,21 +126,20 @@ def _execute(budget):
             or limits.max_total_tokens != 6000 or budget.snapshot()["llm_calls"]):
         raise PermissionError("Invalid retrospective budget")
     root = private_root()
-    _approval(root)
+    analysis, rows, prompt, facts = _prepare(root)
     destination = root / "groq-retrospective-report-v1"
-    if os.path.lexists(destination):
-        raise FileExistsError("Existing report")
-    analysis, rows = _archive(root)
-    prompt = json.dumps(_projection(analysis), sort_keys=True)
     reference = "citymind:open-meteo:izmir:" + EXPECTED_SHA256
     rails.enforce("input", SYSTEM + "\n" + prompt)
     rails.enforce("citation", reference, allowed={reference})
+    expiry = authorization.verify(root, config.api_key, facts)
     if not verified(config):
         raise PermissionError("Smoke receipt required")
     budget.ensure_active()
     attempt = _reserve(root, prompt)
     budget.ensure_active()
     with create_llm_provider(config) as provider:
+        if datetime.now(UTC) >= expiry:
+            raise PermissionError("Authorization expired before dispatch")
         text = runtime_generate(provider, prompt, system_prompt=SYSTEM)
     usage = advisory_usage.get()
     counts = budget.snapshot()
@@ -173,6 +176,13 @@ def main():
 
 if __name__ == "__main__":
     try:
-        print("calls=1 retries=0 total_tokens=%d" % main())
+        if not sys.stdin.isatty():
+            raise PermissionError("Interactive session required")
+        if sys.argv[1:] == ["--authorize"]:
+            authorize()
+        elif not sys.argv[1:]:
+            print("calls=1 retries=0 total_tokens=%d" % main())
+        else:
+            raise ValueError("Invalid mode")
     except Exception:
         raise SystemExit("Retrospective blocked or failed. Reconcile any reserved attempt.") from None

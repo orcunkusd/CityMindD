@@ -9,6 +9,7 @@ from pypdf import PdfReader
 
 from scripts.provider_session import session
 from citymind.agents import groq_retrospective as adapter
+from citymind.agents import retrospective_authorization as auth
 from citymind.agents.scientific_retrospective import run
 from citymind.llm.errors import LLMResponseError, LLMTimeoutError
 from citymind.network import rate_limiter
@@ -60,11 +61,13 @@ def isolated(tmp_path, monkeypatch, analysis):
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv(key, "fixture")
-    monkeypatch.setattr(adapter, "terms", Mock())
-    approval = root / "groq-retrospective-approval.md"
-    approval.write_bytes(b"fixture only")
-    approval.chmod(0o600)
-    monkeypatch.setattr(adapter, "APPROVAL_SHA256", adapter.sha256(approval.read_bytes()).hexdigest())
+    monkeypatch.setattr(adapter, "terms", Mock(return_value="b" * 64))
+    monkeypatch.setattr(auth, "revision", lambda: "a" * 40)
+    # Synthetic scientific fixture has different statistics from the reviewed archive.
+    monkeypatch.setattr(auth, "binding", lambda *args: {"scope": auth.SCOPE})
+    record = root / auth.RECORD
+    record.write_bytes(auth._record("fixture", {"scope": auth.SCOPE}, auth.revision(), auth._now()))
+    record.chmod(0o600)
     monkeypatch.setattr(adapter, "verified", Mock(return_value=True))
     monkeypatch.setattr(adapter.rails, "nemo", AsyncMock())
     point = dict(latitude=1, longitude=2)
@@ -89,9 +92,9 @@ def test_before_call(isolated, monkeypatch, gate):
     if gate == "scope":
         monkeypatch.delenv("CITYMIND_GROQ_RETROSPECTIVE_ONCE")
     elif gate == "approval":
-        monkeypatch.setattr(adapter, "APPROVAL_SHA256", None)
+        (root / auth.RECORD).unlink()
     elif gate == "digest":
-        (root / "groq-retrospective-approval.md").write_bytes(b"changed")
+        (root / auth.RECORD).write_bytes(b"changed")
     elif gate == "terms":
         adapter.terms.side_effect = PermissionError
     elif gate == "smoke":
@@ -102,7 +105,7 @@ def test_before_call(isolated, monkeypatch, gate):
         adapter.rails.nemo.side_effect = adapter.rails.Denied()
     else:
         monkeypatch.setenv("CITYMIND_MAX_RETRIES", "1")
-    with pytest.raises((PermissionError, ValueError)):
+    with pytest.raises((PermissionError, FileNotFoundError, ValueError)):
         adapter.main()
     transport.assert_not_called()
     assert not (root / adapter.MARKER).exists()
