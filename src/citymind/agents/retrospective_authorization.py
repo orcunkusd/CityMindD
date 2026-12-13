@@ -12,9 +12,9 @@ import sys
 from citymind.bounded_json import decode
 from citymind.llm.activation import MODEL
 
-RECORD = "groq-retrospective-authorization-v1.json"
+RECORD = "groq-retrospective-authorization-v2.json"
 SCOPE = "izmir-stale-retrospective"
-TRUSTED_BASE = "08f559e4fc038267d4521f4f51643040aa3ac8d4"
+TRUSTED_BASE = "c3f64b27e2d56587a1f198834fd49fea7566cadf"
 ROOT = Path(__file__).resolve().parents[3]
 PAIR_SHA256 = "e54e4735b398cdf744502f95cee72344aed58a837c67a871682a8e78df46ea7a"
 
@@ -41,6 +41,8 @@ def revision():
 def _implementation_digest():
     paths = (
         "scripts/provider_session.py",
+        "src/citymind/llm/smoke_recovery.py",
+        "src/citymind/llm/smoke_diagnostics.py",
         "src/citymind/agents/groq_retrospective.py",
         "src/citymind/agents/retrospective_authorization.py",
         "src/citymind/agents/scientific_retrospective.py",
@@ -55,7 +57,7 @@ def binding(source, baseline, rights, system, prompt):
     if pair != PAIR_SHA256 or len(prompt.encode()) != 710 or len(system.encode()) != 391:
         raise PermissionError("Unreviewed retrospective messages")
     return dict(
-        scope=SCOPE, version=1, provider="groq", model=MODEL, attempts=1, retries=0,
+        scope=SCOPE, version=2, smoke_generation="recovery-v2", provider="groq", model=MODEL, attempts=1, retries=0,
         source_sha256=source, baseline_sha256=baseline, rights_sha256=rights,
         system_sha256=sha256(system.encode()).hexdigest(),
         projection_sha256=sha256(prompt.encode()).hexdigest(), prompt_sha256=pair,
@@ -84,7 +86,7 @@ def _record(key, facts, head, created):
                 created_utc=created.isoformat(),
                 expires_utc=_expiry(created).isoformat())
     # Possession of this credential is not proof of Owner identity or independent review.
-    tag = hmac.new(key.encode(), b"citymind/retrospective/v1\0" + _encode(body), sha256)
+    tag = hmac.new(key.encode(), b"citymind/retrospective/v2\0" + _encode(body), sha256)
     return _encode(dict(body, hmac_sha256=tag.hexdigest())) + b"\n"
 
 

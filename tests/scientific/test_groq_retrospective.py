@@ -68,7 +68,7 @@ def isolated(tmp_path, monkeypatch, analysis):
     record = root / auth.RECORD
     record.write_bytes(auth._record("fixture", {"scope": auth.SCOPE}, auth.revision(), auth._now()))
     record.chmod(0o600)
-    monkeypatch.setattr(adapter, "verified", Mock(return_value=True))
+    monkeypatch.setattr(adapter, "verified_recovery", Mock(return_value=True))
     monkeypatch.setattr(adapter.rails, "nemo", AsyncMock())
     point = dict(latitude=1, longitude=2)
     analysis["provenance"].update(grid_coordinates=point, requested_coordinates=point)
@@ -98,7 +98,7 @@ def test_before_call(isolated, monkeypatch, gate):
     elif gate == "terms":
         adapter.terms.side_effect = PermissionError
     elif gate == "smoke":
-        adapter.verified.return_value = False
+        adapter.verified_recovery.return_value = False
     elif gate == "archive":
         adapter._archive.side_effect = ValueError
     elif gate == "rail":
@@ -192,10 +192,10 @@ def test_recomputed_archive_must_match(tmp_path, monkeypatch, analysis):
 
 
 def test_invalid_smoke_file(isolated, monkeypatch):
-    from citymind.llm.activation import verified
+    from citymind.llm.smoke_recovery import verified_recovery
 
     root, transport = isolated
-    monkeypatch.setattr(adapter, "verified", verified)
+    monkeypatch.setattr(adapter, "verified_recovery", verified_recovery)
     with pytest.raises(FileNotFoundError):
         adapter.main()
     path = root / "groq-smoke-v1"

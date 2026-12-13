@@ -7,6 +7,7 @@ import stat
 from time import time
 
 from citymind.agents import rails
+from citymind.llm.smoke_diagnostics import mark
 from citymind.llm.config import load_llm_config
 from citymind.llm.errors import LLMConfigurationError
 from citymind.llm.output_guard import validate_contextual_output
@@ -77,13 +78,16 @@ def generate(config, prompt, citations, *, fresh):
     if (budget is None or budget.snapshot()["llm_calls"] or advisory_usage.get() != []
             or len((SYSTEM_PROMPT + prompt).encode()) + 128 + config.max_output_tokens > 6000):
         raise PermissionError("Generation budget unavailable")
+    mark("INPUT_RAIL")
     rails.enforce("input", prompt)
+    mark("UNKNOWN")
     token = strict_receipt.set(True)
     try:
         with create_llm_provider(config) as provider:
             result = generate_investigation_output(provider, prompt)
     finally:
         strict_receipt.reset(token)
+    mark("OUTPUT_RAIL")
     validate_contextual_output(result, is_fresh=fresh)
     for field in (result.summary, *result.uncertainties, *result.evidence):
         rails.enforce("output", field)
@@ -92,8 +96,10 @@ def generate(config, prompt, citations, *, fresh):
                    for field in (result.summary, *result.uncertainties))):
         raise rails.Denied()
     rails.enforce("citation", " ".join(result.evidence), allowed=set(citations))
+    mark("USAGE_INVALID")
     usage = advisory_usage.get()
     if (len(usage) != 1 or usage[0][0] != MODEL or not usage[0][1] or usage[0][1] > 6000
             or budget.snapshot()["llm_calls"] != 1):
         raise rails.Denied()
+    mark("UNKNOWN")
     return result

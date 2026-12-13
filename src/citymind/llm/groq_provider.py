@@ -8,6 +8,8 @@ from citymind.runtime import RuntimeLimitExceeded
 
 import groq
 
+from citymind.llm import smoke_diagnostics as recovery
+
 from citymind.llm.usage import (
     GenerationResult,
     TokenUsage,
@@ -180,6 +182,8 @@ class GroqProvider:
                     max_retries=0,
                 )
 
+            diagnostic = recovery.active.get()
+            recovery.mark("RESPONSE_READ")
             response = client.chat.completions.create(
                 model=self._config.model,
                 messages=messages,
@@ -187,6 +191,7 @@ class GroqProvider:
                 max_completion_tokens=self._config.max_output_tokens,
                 n=1,
                 stream=False,
+                **({"reasoning_effort": "low"} if diagnostic is not None else {}),
             )
 
             if budget is not None:
@@ -201,6 +206,7 @@ class GroqProvider:
                 "Groq rate limit or quota exceeded"
             ) from None
         except groq.APIStatusError as exc:
+            recovery.mark("HTTP_STATUS")
             if exc.status_code in {408, 504}:
                 raise LLMTimeoutError(
                     "Groq request timed out"
@@ -223,9 +229,13 @@ class GroqProvider:
             GROQ_DEADLINE.reset(token)
 
         try:
+            recovery.mark("RESPONSE_READ")
+            if diagnostic is not None:
+                diagnostic.observe(response)
             choices = response.choices
 
             if not choices or len(choices) != 1:
+                recovery.mark("CHOICE_COUNT")
                 raise LLMResponseError(
                     "Groq returned an invalid choice count"
                 )
@@ -233,6 +243,7 @@ class GroqProvider:
             choice = choices[0]
 
             if choice.finish_reason != "stop":
+                recovery.mark("FINISH_LENGTH" if choice.finish_reason == "length" else "FINISH_OTHER")
                 raise LLMResponseError(
                     "Groq response did not complete normally"
                 )
@@ -249,6 +260,7 @@ class GroqProvider:
             ) from None
 
         if not isinstance(text, str) or not text.strip():
+            recovery.mark("EMPTY_CONTENT")
             raise LLMResponseError(
                 "Groq returned an empty response"
             )
@@ -284,8 +296,11 @@ class GroqProvider:
             or usage is None or not usage.input_tokens
             or not 1 <= usage.output_tokens <= self._config.max_output_tokens
         ):
+            recovery.mark("MODEL_MISMATCH" if getattr(response, "model", None) != self._config.model
+                          else "USAGE_INVALID")
             raise LLMResponseError("Missing or incompatible provider receipt")
 
+        recovery.mark("UNKNOWN")
         record_generation_usage(
             provider="groq",
             model=self._config.model,

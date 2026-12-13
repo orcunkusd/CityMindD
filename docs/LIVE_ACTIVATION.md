@@ -46,7 +46,7 @@ Use only the [separate pinned archive contract](data_sources.md#p09-comparison-c
 
 Review [model rights](https://console.groq.com/docs/model/openai/gpt-oss-120b), [organization limits](https://console.groq.com/docs/rate-limits), [billing](https://console.groq.com/docs/billing-faqs) and [data controls](https://console.groq.com/docs/your-data). Require the approved free organization, model access and no paid fallback. The hidden terminal prompt is for GROQ_API_KEY. Each scope allows one request to the chat completions endpoint, 256 output tokens, 15 seconds and zero retries. The conservative reservation includes UTF-8 prompt bytes, 128 framing units and output, capped at 6,000. No tool request or model selection.
 
-After smoke authorization run the following command once. The request uses only a synthetic question, a synthetic reference and fixed instructions. Check the returned model, synthetic marker and positive token count. A missing or malformed response, wrong disposition or unsupported citation fails verification.
+For the original operational advisory scope only, run the following command once after smoke authorization. Never rerun it for the spent İzmir smoke. The request uses only a synthetic question, a synthetic reference and fixed instructions. Check the returned model, synthetic marker and positive token count. A missing or malformed response, wrong disposition or unsupported citation fails verification.
 
 ```bash
 "$P" -B scripts/provider_session.py smoke --owner-approved-free
@@ -64,29 +64,33 @@ The one-hour credential-bound receipt and single-use marker live in ~/.citymind-
 
 ## İzmir retrospective category selection
 
-Use this separate CLI from a clean, reviewed `successor/p07-p11` checkout descended from `08f559e4fc038267d4521f4f51643040aa3ac8d4`. Use the private runtime and terminal above, outside Demo. The dashboard remains offline for this workflow. Groq selects two categories for human review. CITYMIND renders the report locally.
+Use this separate CLI from a clean, reviewed `successor/p07-p11` checkout descended from `c3f64b27e2d56587a1f198834fd49fea7566cadf`. Use the private runtime and terminal above, outside Demo. The dashboard remains offline for this workflow. Groq selects two categories for human review. CITYMIND renders the report locally.
 
 Check licensing, recipient processing rights, applicable terms, single free developer organization, Global ZDR, model access, quota and no paid fallback on the day of use. Stop on uncertainty. Owner consent cannot extend source rights. Inspect private markers first. A prior `groq-advisory-v1` blocks verification. Never run scopes concurrently or reuse a receipt for another purpose.
 
 ### 1. Confirm scope locally
 
-Enter the same key at all three hidden prompts. This first command validates local evidence and asks you to type the displayed revision-specific confirmation. It makes no provider request.
+Preserve the spent empty `groq-smoke-v1` and the original `groq-retrospective-authorization-v1.json` in place. Reconcile the original incident with the Owner and provider usage before proceeding. After the recovery implementation is reviewed and committed, obtain fresh scope consent for that clean revision. Enter the same key at all three hidden prompts. This first command validates local evidence and asks you to type the displayed revision-specific confirmation. It makes no provider request.
 
 ```bash
 "$P" -B scripts/provider_session.py authorize-retrospective --owner-approved-free
 ```
 
-Confirm only the reviewed 710-byte projection and 391-byte instruction for one stale modeled retrospective. Use is limited to private, non-commercial research and education. No sharing, publication, upload, portfolio or job use. The private 0600 record `~/.citymind-local/groq-retrospective-authorization-v1.json` expires after two hours or at UTC midnight, whichever comes first. It cannot be overwritten. For an expired unused record, reconcile state first, preserve the old JSON under a different private name and repeat interactive confirmation. Never move or remove an attempt marker.
+Confirm only the reviewed 710-byte projection and 391-byte instruction for one stale modeled retrospective. Use is limited to private, non-commercial research and education. No sharing, publication, upload, portfolio or job use. The private 0600 record `~/.citymind-local/groq-retrospective-authorization-v2.json` expires after two hours or at UTC midnight, whichever comes first. It cannot be overwritten. Stop for review on any existing v2 record or revision mismatch. No v1 authorization is accepted. Never move or remove an attempt marker.
 
 HMAC-SHA-256 binds exact record bytes to the key, evidence, messages and implementation. Anyone controlling the account and key can reproduce it. This local control cannot prove identity, independent approval, account settings or code review. No signed document or per-decision commit is required.
 
-### 2. Obtain separate smoke authorization
+### 2. Obtain explicit Owner permission for one synthetic recovery
 
-Only after explicit permission for the synthetic smoke, run once and check success.
+Never infer permission from the first attempt or the retrospective scope record. Only after separate authorization, confirm the displayed revision, the reconciled v1 attempt and the free account controls. Type `RECOVER V2 ONCE` when prompted by this command.
 
 ```bash
-"$P" -B scripts/provider_session.py smoke --owner-approved-free
+"$P" -B scripts/provider_session.py smoke-recovery --owner-approved-free
 ```
+
+This one synthetic request uses fixed low reasoning effort. Its exclusive marker `groq-smoke-recovery-v2` under `~/.citymind-local` is permanent. A successful `.receipt` binds v2, model, effort, key, revision, marker identity and timestamp. Only this receipt is eligible for the retrospective. No fallback to v1.
+
+On any failure stop and reconcile with the Owner. Preserve the marker, any `.receipt.pending`, sanitized `.failure.json` and terminal code. Neither a diagnostic nor an HTTP 200 proves success. Check model, positive token usage and the console before considering the next step. Do not retry, reset or promote a pending receipt.
 
 ### 3. Obtain separate retrospective authorization
 

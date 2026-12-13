@@ -8,6 +8,7 @@ import httpx
 
 from citymind.audit.instrumentation import instrument_operation
 from citymind.audit.schemas import AuditComponent
+from citymind.llm import smoke_diagnostics as recovery
 from citymind.network.bound_transport import BoundTransport, BoundTransportError, DestinationPolicy, ResponseLimits
 from citymind.network.rate_limiter import acquire_request_slot
 from citymind.runtime.context import get_active_budget
@@ -44,6 +45,15 @@ def _validate_body(request, model, max_output_tokens):
         fields = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_fields)
     except (httpx.RequestNotRead, ValueError, RecursionError):
         raise BoundTransportError("destination_denied") from None
+    if recovery.active.get() is not None:
+        from citymind.llm.structured import SYSTEM_PROMPT
+
+        expected = [{"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": recovery.PROMPT}]
+        if (type(fields) is not dict or fields.pop("reasoning_effort", None) != "low"
+                or fields.get("messages") != expected or model != "openai/gpt-oss-120b"
+                or max_output_tokens != 256):
+            raise BoundTransportError("destination_denied")
     if (
         type(fields) is not dict
         or fields.keys() != {"model", "messages", "max_completion_tokens", "n", "stream", "temperature"}
@@ -105,9 +115,13 @@ class SecureGroqTransport(httpx.BaseTransport):
         for name, _ in metadata:
             del request.headers[name.decode("ascii")]
         acquire_request_slot("groq")
-        return BoundTransport(
+        response = BoundTransport(
             _POLICY, GROQ_RESPONSE_LIMITS, total_timeout=self._timeout, deadline_at=deadline,
         ).handle_request(request)
+        diagnostic = recovery.active.get()
+        if diagnostic is not None:
+            diagnostic.status = response.status_code
+        return response
 
 
 def create_secure_groq_http_client(timeout, *, model, api_key, max_output_tokens) -> httpx.Client:

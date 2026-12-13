@@ -25,11 +25,15 @@ def session(scope, cycles):
             value = input(f"Approved OpenAQ {field.lower()} for station 2946 (numeric) > ").strip()
             env["CITYMIND_OPENAQ_" + field] = value
         return env, "OPENAQ_API_KEY", ["-m", "citymind.ingestion.snapshot"]
-    if scope == "smoke":
+    if scope in ("smoke", "smoke-recovery"):
         env.update(CITYMIND_GROQ_SMOKE="approved-free-synthetic-once", CITYMIND_TEXT_RAIL="nemo",
                    LLM_PROVIDER="groq", LLM_ENABLED="true", LLM_MODEL="openai/gpt-oss-120b",
                    LLM_MAX_OUTPUT_TOKENS="256", LLM_TIMEOUT_SECONDS="15", CITYMIND_MAX_RUNTIME_SECONDS="15",
                    CITYMIND_MAX_LLM_CALLS="1", CITYMIND_MAX_TOTAL_TOKENS="6000", CITYMIND_MAX_RETRIES="0")
+        if scope == "smoke-recovery":
+            del env["CITYMIND_GROQ_SMOKE"]
+            env["CITYMIND_GROQ_RECOVERY"] = "approved-free-synthetic-recovery-v2"
+            return env, "GROQ_API_KEY", ["-m", "citymind.llm.smoke_recovery"]
         return env, "GROQ_API_KEY", ["scripts/groq_smoke.py"]
     if scope in ("authorize-retrospective", "retrospective"):
         env.update(CITYMIND_TEXT_RAIL="nemo", LLM_PROVIDER="groq", LLM_ENABLED="true",
@@ -52,7 +56,7 @@ def session(scope, cycles):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scope", choices=("initial", "refresh", "smoke", "advisory",
+    parser.add_argument("scope", choices=("initial", "refresh", "smoke", "smoke-recovery", "advisory",
                                           "authorize-retrospective", "retrospective"))
     parser.add_argument("--cycles", type=int, choices=range(1, 5), default=1)
     parser.add_argument("--owner-approved-free", action="store_true", required=True)

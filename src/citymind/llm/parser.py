@@ -4,6 +4,7 @@ import json
 
 from pydantic import ValidationError
 
+from citymind.llm.smoke_diagnostics import mark
 from citymind.llm.errors import LLMResponseError, ToolSelectionRejected
 from citymind.llm.output_guard import validate_output_text
 from citymind.llm.schemas import InvestigationOutput, ToolSelectionOutput
@@ -32,6 +33,7 @@ def _reject_nonfinite_constant(value):
 def parse_structured_output(response: str, schema):
     """Validate untrusted LLM output without executing it."""
 
+    mark("JSON_INVALID")
     if not isinstance(response, str):
         raise LLMResponseError("Invalid structured response")
 
@@ -58,6 +60,7 @@ def parse_structured_output(response: str, schema):
             "Invalid structured JSON response"
         ) from None
 
+    mark("SCHEMA_INVALID")
     if not isinstance(payload, dict):
         raise LLMResponseError("Expected a JSON object")
 
@@ -79,6 +82,7 @@ def parse_structured_output(response: str, schema):
 
 def parse_investigation_output(response: str) -> InvestigationOutput:
     result = parse_structured_output(response, InvestigationOutput)
+    mark("OUTPUT_RAIL")
     for text in (result.summary, *result.evidence, *result.uncertainties):
         validate_output_text(text)
     return result

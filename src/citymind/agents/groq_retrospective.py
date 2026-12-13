@@ -12,7 +12,8 @@ from citymind.agents import rails, retrospective_authorization as authorization
 from citymind.agents.scientific_retrospective import _projection, demo_response
 from citymind.bounded_json import decode
 from citymind.ingestion.model_rights import private_root, terms
-from citymind.llm.activation import MODEL, bounded_config, verified
+from citymind.llm.activation import MODEL, bounded_config
+from citymind.llm.smoke_recovery import verified_recovery
 from citymind.llm.budgeted_provider import runtime_generate
 from citymind.llm.factory import create_llm_provider
 from citymind.llm.usage_context import advisory_usage, strict_receipt
@@ -132,7 +133,7 @@ def _execute(budget):
     rails.enforce("input", SYSTEM + "\n" + prompt)
     rails.enforce("citation", reference, allowed={reference})
     expiry = authorization.verify(root, config.api_key, facts)
-    if not verified(config):
+    if not verified_recovery(config):
         raise PermissionError("Smoke receipt required")
     budget.ensure_active()
     attempt = _reserve(root, prompt)
