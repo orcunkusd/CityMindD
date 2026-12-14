@@ -1,0 +1,5 @@
+# Script-level config, merged over the repository .streamlit/config.toml (theme and client
+# settings are inherited unchanged). The root file binds loopback for the private launcher;
+# a hosted public app must accept the platform's proxy. Pass --server.address=127.0.0.1 locally.
+[server]
+address = "0.0.0.0"
